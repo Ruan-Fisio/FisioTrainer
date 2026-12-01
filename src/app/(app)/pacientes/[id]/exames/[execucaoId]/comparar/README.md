@@ -13,7 +13,7 @@ Next.js App Router server page (`/pacientes/[id]/exames/[execucaoId]/comparar`) 
 
 ## Side Effects
 - `[page.tsx:CompararExecucaoPage]` Loads server data via `getExecucao(execucaoId)` and `getComparativo(execucaoId, retornoSelecionadoId)` (`@/actions/exame-execucoes`).
-- `[page.tsx:CompararExecucaoPage]` Passes selection and report props to `RetornoSelect` (`retornos`, `value`), `BaixarPdfButton` (`execucaoId`, `retornoId`), and `RelatorioBarChart` (`titulo`, `itens`, `sufixo`).
+- `[page.tsx:CompararExecucaoPage]` Passes selection and report props to `RetornoSelect` (`retornos`, `value`), `BaixarPdfButton` (`execucaoId`, `retornoId`), and `GraficoBarrasHorizontais` (one horizontal chart per `graficosDaSecao(secao, ITENS_POR_GRAFICO_DEITADO)` group, rendered inside each section card right below its table).
 
 ## Verification
 - Run: `npm test`

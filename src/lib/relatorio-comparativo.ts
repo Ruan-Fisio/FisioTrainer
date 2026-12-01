@@ -147,6 +147,9 @@ export type GraficoSecao = {
   sufixo: string;
 };
 
+/** Itens por gráfico de barras deitadas antes de quebrar em "parte N de M" (web e PDF). */
+export const ITENS_POR_GRAFICO_DEITADO = 12;
+
 /** Valor escrito na ponta da barra: até 1 casa decimal, vírgula decimal. */
 export function formatarNumeroGrafico(valor: number): string {
   const arredondado = Math.round(valor * 10) / 10;

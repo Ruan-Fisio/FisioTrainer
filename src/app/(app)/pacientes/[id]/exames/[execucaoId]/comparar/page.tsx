@@ -14,13 +14,14 @@ import {
 } from "@/components/ui/table";
 import { RetornoSelect } from "@/components/exame-execucoes/retorno-select";
 import { BaixarPdfButton } from "@/components/exame-execucoes/baixar-pdf-button";
-import { RelatorioBarChart } from "@/components/exame-execucoes/relatorio-bar-chart";
+import { GraficoBarrasHorizontais } from "@/components/exame-execucoes/grafico-barras-horizontais";
 import { cn } from "@/lib/utils";
 import {
   montarDadosPaciente,
   montarHistoricoClinico,
   montarSessao,
   graficosDaSecao,
+  ITENS_POR_GRAFICO_DEITADO,
   type Classificacao,
 } from "@/lib/relatorio-comparativo";
 import { formatarDataHora as formatarData } from "@/lib/format";
@@ -126,7 +127,11 @@ export default async function CompararExecucaoPage({
     formatarData(comparativo.retornoData),
   );
 
-  const graficos = comparativo.secoes.flatMap((secao) => graficosDaSecao(secao));
+  // Mesmo formato do PDF: gráfico deitado logo abaixo da tabela de cada seção.
+  const legendaGrafico = [
+    { rotulo: `Avaliação — ${formatarData(comparativo.avaliacaoData)}`, tipo: "avaliacao" as const },
+    { rotulo: `Retorno — ${formatarData(comparativo.retornoData)}`, tipo: "retorno" as const },
+  ];
   const temLinhaComIdeal = comparativo.secoes.some((secao) =>
     secao.linhas.some((linha) => linha.valorIdeal !== null),
   );
@@ -258,6 +263,33 @@ export default async function CompararExecucaoPage({
                   ))}
                 </TableBody>
               </Table>
+              {graficosDaSecao(secao, ITENS_POR_GRAFICO_DEITADO).map((grafico, _i, graficos) => {
+                const maximo = Math.max(
+                  1,
+                  ...grafico.itens.flatMap((item) => [
+                    Math.abs(item.avaliacao ?? 0),
+                    Math.abs(item.retorno ?? 0),
+                  ]),
+                );
+                return (
+                  <GraficoBarrasHorizontais
+                    key={grafico.titulo}
+                    className="mt-4"
+                    titulo={graficos.length > 1 ? grafico.titulo : undefined}
+                    legenda={legendaGrafico}
+                    itens={grafico.itens.map((item) => ({
+                      chave: item.chave,
+                      rotulo: item.rotulo,
+                      sufixo: grafico.sufixo,
+                      maximo,
+                      barras: [
+                        { chave: "avaliacao", valor: item.avaliacao, tipo: "avaliacao" },
+                        { chave: "retorno", valor: item.retorno, tipo: "retorno" },
+                      ],
+                    }))}
+                  />
+                );
+              })}
             </CardContent>
           </Card>
         ))}
@@ -277,24 +309,6 @@ export default async function CompararExecucaoPage({
             <span className="inline-block size-2.5 rounded-sm bg-destructive/70" />
             Distante do ideal (&gt; 15)
           </span>
-        </div>
-      )}
-
-      {graficos.length > 0 && (
-        <div className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">
-            Gráficos Consolidados — Avaliação x Retorno
-          </h2>
-          <div className="grid grid-cols-1 gap-4">
-            {graficos.map((grafico) => (
-              <RelatorioBarChart
-                key={grafico.titulo}
-                titulo={grafico.titulo}
-                itens={grafico.itens}
-                sufixo={grafico.sufixo}
-              />
-            ))}
-          </div>
         </div>
       )}
     </div>

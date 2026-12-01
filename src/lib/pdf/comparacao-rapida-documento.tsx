@@ -17,6 +17,7 @@ import { parseGoniometriaValor } from "@/lib/goniometria";
 import { parseSelecionadas } from "@/lib/multipla-escolha";
 import {
   resumirSerie,
+  seriesPorSecao,
   type SecaoComparacaoRapida,
   type SerieNumerica,
 } from "@/lib/comparacao-rapida";
@@ -237,7 +238,9 @@ function GraficoLinha({
 
   return (
     <View
-      style={{ width: "100%", borderWidth: 1, borderColor: CORES.borda, padding: 8, marginBottom: 10 }}
+      // Logo abaixo da tabela da seção. marginTop -1 sobrepõe a borda de cima à
+      // de baixo do bloco anterior (linha simples); no topo de página, borda inteira.
+      style={{ width: "100%", borderWidth: 1, borderColor: CORES.borda, padding: 8, marginTop: -1 }}
       wrap={false}
     >
       <Text style={{ fontSize: 10, fontWeight: 700, color: CORES.primary }}>
@@ -443,6 +446,7 @@ export function ComparacaoRapidaPdfDocument({
   profissional,
   geradoEm,
 }: ComparacaoRapidaPdfProps) {
+  const graficosPorSecao = seriesPorSecao(series);
   const logoBuffer = fs.readFileSync(path.join(process.cwd(), "public", "logo.png"));
 
   return (
@@ -462,26 +466,25 @@ export function ComparacaoRapidaPdfDocument({
           </Text>
         )}
 
+        {/* Cada seção: tabela e, logo abaixo, os gráficos dos campos escolhidos dela. */}
         <View style={{ marginTop: 4 }}>
-          {secoes.map((secao) => (
-            <SecaoTabelaRapida key={secao.id} secao={secao} execucoes={execucoes} />
-          ))}
+          {secoes.map((secao) => {
+            const [primeiro, ...demais] = graficosPorSecao.get(secao.id) ?? [];
+            const labels = execucoes.map((e) => e.label);
+            return (
+              <View key={secao.id}>
+                {/* Tabela presa ao 1º gráfico: o gráfico nunca vai sozinho para a página seguinte. */}
+                <View wrap={false}>
+                  <SecaoTabelaRapida secao={secao} execucoes={execucoes} />
+                  {primeiro && <GraficoLinha serie={primeiro} execucoesLabels={labels} />}
+                </View>
+                {demais.map((serie) => (
+                  <GraficoLinha key={serie.chave} serie={serie} execucoesLabels={labels} />
+                ))}
+              </View>
+            );
+          })}
         </View>
-
-        {series.length > 0 && (
-          <View style={{ marginTop: 16 }}>
-            <Text style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-              Evolução dos campos selecionados
-            </Text>
-            {series.map((serie) => (
-              <GraficoLinha
-                key={serie.chave}
-                serie={serie}
-                execucoesLabels={execucoes.map((e) => e.label)}
-              />
-            ))}
-          </View>
-        )}
 
         <Carimbo profissional={profissional ?? null} />
 

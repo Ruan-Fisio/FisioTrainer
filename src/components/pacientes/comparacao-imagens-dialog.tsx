@@ -125,7 +125,8 @@ function GradeNumerada() {
 /**
  * Compara duas imagens sobrepondo uma na outra. O slider único mistura A e B:
  * à esquerda aparece a primeira imagem, à direita a segunda. A grade numerada
- * (A–L × 1–16) ajuda a comparar proporções e deslocamentos.
+ * (A–L × 1–16), opcional e desligada por padrão, ajuda a comparar proporções
+ * e deslocamentos.
  */
 export function ComparacaoImagensDialog({
   base,
@@ -141,7 +142,8 @@ export function ComparacaoImagensDialog({
   const [trocadas, setTrocadas] = useState(false);
   // 0 = só a primeira imagem (A), 100 = só a segunda (B).
   const [mistura, setMistura] = useState(50);
-  const [grade, setGrade] = useState(true);
+  // Grade começa desligada (atrapalha a visualização); o botão "Grade" liga/desliga a qualquer momento.
+  const [grade, setGrade] = useState(false);
   const [anotacoes, setAnotacoes] = useState(true);
 
   const a = trocadas ? sobreposta : base;

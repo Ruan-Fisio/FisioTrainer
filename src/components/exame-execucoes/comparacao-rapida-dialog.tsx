@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { getComparacaoRapida } from "@/actions/exame-execucoes";
 import { ValorColuna } from "@/components/exame-execucoes/execucao-detalhe";
 import { ComparacaoRapidaGrafico } from "@/components/exame-execucoes/comparacao-rapida-grafico";
-import { MAX_CAMPOS_GRAFICO, montarSeriesNumericas } from "@/lib/comparacao-rapida";
+import { CAMPOS_GRAFICO_PADRAO, montarSeriesNumericas } from "@/lib/comparacao-rapida";
 import { formatarData } from "@/lib/format";
 
 type Retorno = { id: string; data: Date };
@@ -58,7 +58,6 @@ export function ComparacaoRapidaDialog({
   function toggleCampo(chave: string) {
     setCamposSelecionados((prev) => {
       if (prev.includes(chave)) return prev.filter((c) => c !== chave);
-      if (prev.length >= MAX_CAMPOS_GRAFICO) return prev;
       return [...prev, chave];
     });
   }
@@ -93,7 +92,7 @@ export function ComparacaoRapidaDialog({
         dados.execucoes.map((e) => e.id),
       );
       setResultado(dados);
-      setCamposSelecionados(seriesDados.slice(0, MAX_CAMPOS_GRAFICO).map((x) => x.chave));
+      setCamposSelecionados(seriesDados.slice(0, CAMPOS_GRAFICO_PADRAO).map((x) => x.chave));
       setStep(seriesDados.length > 0 ? "campos" : "resultado");
     });
   }
@@ -172,25 +171,43 @@ export function ComparacaoRapidaDialog({
             <DialogHeader>
               <DialogTitle>Campos do gráfico</DialogTitle>
               <DialogDescription>
-                Escolha até {MAX_CAMPOS_GRAFICO} campos numéricos para destacar na
-                comparação ({camposSelecionados.length}/{MAX_CAMPOS_GRAFICO}).
+                Escolha os campos numéricos para destacar na comparação (
+                {camposSelecionados.length} de {series.length} selecionados).
               </DialogDescription>
             </DialogHeader>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={camposSelecionados.length === series.length}
+                onClick={() => setCamposSelecionados(series.map((s) => s.chave))}
+              >
+                Selecionar todos
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={camposSelecionados.length === 0}
+                onClick={() => setCamposSelecionados([])}
+              >
+                Limpar seleção
+              </Button>
+            </div>
 
             <div className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto rounded-md border p-2">
               {series.map((serie) => {
                 const marcado = camposSelecionados.includes(serie.chave);
-                const bloqueado = !marcado && camposSelecionados.length >= MAX_CAMPOS_GRAFICO;
                 return (
                   <label
                     key={serie.chave}
                     onClick={(event) => {
                       event.preventDefault();
-                      if (!bloqueado) toggleCampo(serie.chave);
+                      toggleCampo(serie.chave);
                     }}
-                    className={`flex min-h-8 items-center gap-2 rounded px-2 text-sm select-none ${
-                      bloqueado ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted"
-                    }`}
+                    className="flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 text-sm select-none hover:bg-muted"
                   >
                     <Checkbox checked={marcado} tabIndex={-1} className="pointer-events-none" />
                     {serie.titulo}

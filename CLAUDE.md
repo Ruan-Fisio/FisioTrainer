@@ -57,6 +57,7 @@ Este `CLAUDE.md` é só um **índice + regras críticas** (mantê-lo em ~100 lin
 - Botão que avança/confirma à **direita**, cancelar/voltar à **esquerda**; ações de form via `FormActions`.
 - Todo input/select/textarea tem `<Label>` visível associado (nunca só placeholder).
 - Toda tela é responsiva: listagens = cards em mobile / tabela em desktop; abas sem scroll horizontal (grade de botões em mobile); testar em ~375px.
+- **Tablet Samsung 10,9" é dispositivo-alvo**: toda tela tem que funcionar em retrato (~800×1280, entre `md` e `lg`) e paisagem (~1280×800, altura curta) — testar nos dois (ver `docs/ui-padroes.md`).
 - Design: profundidade por camadas (`Card` já traz sombra/ring), gradientes sutis, cores de marca (`--primary` azul, laranja só como destaque pontual). Logo nunca quadrado nem com `rounded-*`.
 
 **Domínio**

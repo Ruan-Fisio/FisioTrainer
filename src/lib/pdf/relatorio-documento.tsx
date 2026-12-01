@@ -11,6 +11,7 @@ import {
 import {
   formatarNumeroGrafico,
   graficosDaSecao,
+  ITENS_POR_GRAFICO_DEITADO,
   type Classificacao,
   type GraficoSecao,
   type LinhaInfo,
@@ -343,8 +344,6 @@ export type SerieGrafico = {
 
 /** Quanto da faixa a maior barra ocupa (o resto fica para o valor escrito). */
 const BARRA_MAX_PCT = 80;
-/** Itens por gráfico antes de quebrar em "parte N de M" (barras deitadas). */
-const ITENS_POR_GRAFICO = 12;
 
 /**
  * Barras horizontais (deitadas) com flexbox: cada item é uma linha com o
@@ -711,7 +710,7 @@ export function RelatorioPdfDocument({
         {/* Cada seção: tabela → gráfico(s) → imagens, sem repetir nada no fim. */}
         {blocos.map((bloco) => {
           const graficos = bloco.secao
-            ? graficosDaSecao(bloco.secao, ITENS_POR_GRAFICO)
+            ? graficosDaSecao(bloco.secao, ITENS_POR_GRAFICO_DEITADO)
             : [];
           return (
             <View key={bloco.secaoId ?? "outras"} style={{ marginTop: 4 }}>

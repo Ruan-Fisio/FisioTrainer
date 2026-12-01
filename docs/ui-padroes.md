@@ -59,3 +59,12 @@ Todo o sistema deve ser responsivo para mobile — não só as telas de listagem
 - **Abas** (`Tabs`/`TabsList`): **nada de scroll horizontal em mobile**. Padrão de `paciente-tabs.tsx`: em mobile (`md:hidden`) uma grade de botões (`grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-lg bg-muted p-1.5`) que quebra em linhas, item ativo com `bg-background shadow-sm ring-1 ring-foreground/10`; em desktop (`hidden md:block`) a `TabsList` tradicional. O `Tabs` continua sendo o container controlado (via `?tab=` na URL) — os dois controles chamam o mesmo `onValueChange`. Cada aba tem um `icon?: ReactNode` (lucide) renderizado antes do label nos dois modos, com o ícone da aba ativa em `text-sidebar-primary` (laranja de destaque).
 - Testar toda tela nova/alterada num viewport mobile (largura ~375px) antes de considerar pronta, não só no desktop.
 
+### Tablet (Samsung Galaxy Tab 10.9" — retrato e paisagem)
+
+O fisioterapeuta usa o sistema num tablet Samsung de 10,9" (linha Galaxy Tab S FE). Toda tela precisa funcionar bem **nas duas orientações**:
+
+- **Retrato ≈ 800×1280 CSS px**: cai em `md` (≥768) mas **abaixo de `lg` (1024)**. É a faixa mais traiçoeira — tabelas `hidden md:block` aparecem com só ~800px (menos a sidebar, se visível). Garantir que tabelas não estourem a largura (esconder colunas secundárias com `hidden lg:table-cell`, ou manter cards até `lg` quando a tabela for larga), grids de form/cards não fiquem espremidos e cabeçalhos/abas não quebrem feio.
+- **Paisagem ≈ 1280×800 CSS px**: largura de desktop (`xl`), mas **altura curta** (~700px úteis com a barra do navegador). Diálogos, sheets e formulários longos precisam rolar por dentro (`max-h-[...]` + `overflow-y-auto`), nada importante pode ficar escondido atrás do `FormActions` fixo, e nada pode depender de altura de tela grande.
+- Alvos de toque com pelo menos ~40px (é touch, não mouse); não depender de hover para revelar ações.
+- Antes de dar tela nova/alterada como pronta, conferir em **800×1280 e 1280×800** além de ~375px e desktop.
+

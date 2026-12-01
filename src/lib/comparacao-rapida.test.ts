@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   acrescentarValoresCalculados,
+  seriesPorSecao,
   montarLinhasComparacaoRapida,
   filtrarSeriesPorChaves,
   montarSeriesNumericas,
@@ -195,6 +196,7 @@ describe("montarSeriesNumericas", () => {
     const series = montarSeriesNumericas(secoes, ["avaliacao", "retorno1"]);
 
     expect(series).toHaveLength(1);
+    expect(series[0].secaoId).toBe("s1");
     expect(series[0].titulo).toBe("Peso — Peso (kg)");
     expect(series[0].pontos).toEqual([
       { execucaoId: "avaliacao", valor: 55.7 },
@@ -270,7 +272,7 @@ describe("montarSeriesNumericas", () => {
 });
 
 describe("filtrarSeriesPorChaves", () => {
-  const mk = (chave: string) => ({ chave, titulo: chave, unidade: null, pontos: [] });
+  const mk = (chave: string) => ({ secaoId: "s", chave, titulo: chave, unidade: null, pontos: [] });
   const series = ["a", "b", "c", "d", "e", "f"].map(mk);
 
   it("null devolve todas", () => {
@@ -283,12 +285,30 @@ describe("filtrarSeriesPorChaves", () => {
     ).toEqual(["c", "a"]);
   });
 
-  it("limita a 4", () => {
-    expect(filtrarSeriesPorChaves(series, ["a", "b", "c", "d", "e"])).toHaveLength(4);
+  it("não limita a quantidade de campos escolhidos", () => {
+    expect(
+      filtrarSeriesPorChaves(series, ["a", "b", "c", "d", "e", "f"]).map((s) => s.chave),
+    ).toEqual(["a", "b", "c", "d", "e", "f"]);
   });
 
   it("lista vazia devolve nenhuma", () => {
     expect(filtrarSeriesPorChaves(series, [])).toEqual([]);
+  });
+});
+
+describe("seriesPorSecao", () => {
+  const mk = (secaoId: string, chave: string, unidade: string | null, valores: (number | null)[]) => ({
+    secaoId,
+    chave,
+    titulo: chave,
+    unidade,
+    pontos: valores.map((valor, i) => ({ execucaoId: `e${i}`, valor })),
+  });
+
+  it("agrupa por seção mantendo a ordem dentro de cada uma", () => {
+    const grupos = seriesPorSecao([mk("s2", "b", null, []), mk("s1", "a", null, []), mk("s2", "c", null, [])]);
+    expect([...grupos.keys()]).toEqual(["s2", "s1"]);
+    expect(grupos.get("s2")!.map((s) => s.chave)).toEqual(["b", "c"]);
   });
 });
 

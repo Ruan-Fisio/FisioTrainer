@@ -253,7 +253,8 @@ export function montarLinhasComparacaoRapida(
   });
 }
 
-export const MAX_CAMPOS_GRAFICO = 4;
+/** Quantos campos já vêm marcados para o gráfico; o usuário pode marcar quantos quiser. */
+export const CAMPOS_GRAFICO_PADRAO = 4;
 
 export type ResumoSerie = {
   inicial: number;
@@ -293,6 +294,8 @@ export type SerieNumericaPonto = {
 };
 
 export type SerieNumerica = {
+  /** Seção de origem — o gráfico da série fica logo abaixo da tabela dela. */
+  secaoId: string;
   chave: string;
   titulo: string;
   unidade: string | null;
@@ -329,6 +332,7 @@ export function montarSeriesNumericas(
         : linha.coluna.titulo;
 
       series.push({
+        secaoId: secao.id,
         chave: `${linha.coluna.id}::${linha.linha}`,
         titulo: linha.repetivel ? `${titulo} (Entrada ${linha.linha + 1})` : titulo,
         unidade: linha.coluna.formatacao ?? null,
@@ -341,8 +345,8 @@ export function montarSeriesNumericas(
 }
 
 /**
- * Filtra as séries pelas chaves escolhidas, na ordem da escolha, limitado a
- * MAX_CAMPOS_GRAFICO. `chaves` null = sem filtro (todas as séries).
+ * Filtra as séries pelas chaves escolhidas, na ordem da escolha, sem limite
+ * de quantidade. `chaves` null = sem filtro (todas as séries).
  */
 export function filtrarSeriesPorChaves(
   series: SerieNumerica[],
@@ -354,7 +358,20 @@ export function filtrarSeriesPorChaves(
   for (const chave of chaves) {
     const serie = porChave.get(chave);
     if (serie && !escolhidas.includes(serie)) escolhidas.push(serie);
-    if (escolhidas.length >= MAX_CAMPOS_GRAFICO) break;
   }
   return escolhidas;
+}
+
+/**
+ * Agrupa as séries por seção (gráfico logo abaixo da tabela da seção),
+ * preservando a ordem recebida dentro de cada seção.
+ */
+export function seriesPorSecao(series: SerieNumerica[]): Map<string, SerieNumerica[]> {
+  const grupos = new Map<string, SerieNumerica[]>();
+  for (const serie of series) {
+    const grupo = grupos.get(serie.secaoId);
+    if (grupo) grupo.push(serie);
+    else grupos.set(serie.secaoId, [serie]);
+  }
+  return grupos;
 }
