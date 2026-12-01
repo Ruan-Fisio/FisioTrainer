@@ -10,6 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormActions } from "@/components/ui/form-actions";
 import type { PacienteActionState } from "@/actions/pacientes";
+import { dataSemHoraDeYmd, toDateInputValue } from "@/lib/format";
+import { formatarIdade, idadeEmAnos } from "@/lib/idade";
+import { NASCIMENTO_MINIMO } from "@/lib/validations/paciente";
 
 const initialState: PacienteActionState = {};
 
@@ -26,7 +29,6 @@ export function PacienteForm({
   defaultValues?: {
     nome: string;
     sexo: "MASCULINO" | "FEMININO" | null;
-    idade: number | null;
     dataNascimento: string | null;
     cpf: string | null;
     email: string | null;
@@ -48,6 +50,10 @@ export function PacienteForm({
   // Congela o id: após criar, a página re-renderiza e o pré-cadastro (já aprovado) some do server.
   const [preCadastroId] = useState(preCadastroIdProp);
   const [state, formAction] = useActionState(action, initialState);
+  const [nascimento, setNascimento] = useState(defaultValues?.dataNascimento ?? "");
+  const hoje = toDateInputValue(new Date());
+  const nascimentoData = nascimento ? dataSemHoraDeYmd(nascimento) : null;
+  const idadeCalculada = nascimentoData ? idadeEmAnos(nascimentoData) : null;
 
   useEffect(() => {
     if (state.success) {
@@ -79,7 +85,7 @@ export function PacienteForm({
               required
             />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="sexo">Sexo</Label>
               <NativeSelect
@@ -93,23 +99,22 @@ export function PacienteForm({
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="idade">Idade</Label>
-              <Input
-                id="idade"
-                name="idade"
-                type="number"
-                min={0}
-                defaultValue={defaultValues?.idade ?? undefined}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
               <Label htmlFor="dataNascimento">Data de Nascimento</Label>
               <Input
                 id="dataNascimento"
                 name="dataNascimento"
                 type="date"
-                defaultValue={defaultValues?.dataNascimento ?? undefined}
+                min={NASCIMENTO_MINIMO}
+                max={hoje}
+                value={nascimento}
+                onChange={(e) => setNascimento(e.target.value)}
+                aria-describedby="idade-calculada"
               />
+              <p id="idade-calculada" className="text-xs text-muted-foreground">
+                {idadeCalculada != null
+                  ? `Idade: ${formatarIdade(idadeCalculada)} (calculada automaticamente)`
+                  : "A idade é calculada automaticamente."}
+              </p>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="cpf">CPF</Label>

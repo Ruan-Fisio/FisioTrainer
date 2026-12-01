@@ -11,7 +11,7 @@ type PageProps = {
   searchParams: Promise<{ page?: string; q?: string }>;
 };
 
-export default async function GoniometriaPage({ searchParams }: PageProps) {
+export default async function BibliotecaGoniometriaPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const page = Number(params.page ?? "1") || 1;
   const search = params.q ?? "";
@@ -20,7 +20,7 @@ export default async function GoniometriaPage({ searchParams }: PageProps) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Recovery Em Goniometria</h1>
+          <h1 className="text-2xl font-semibold">Biblioteca de Goniometria</h1>
           <p className="text-sm text-muted-foreground">
             Gerencie os movimentos e seus graus ideais.
           </p>
@@ -28,7 +28,7 @@ export default async function GoniometriaPage({ searchParams }: PageProps) {
         <div className="flex gap-2">
           <MovimentoCsvImport />
           <Button asChild>
-            <Link href="/biblioteca-movimento/goniometria/novo">
+            <Link href="/biblioteca-goniometria/novo">
               <Plus />
               Novo movimento
             </Link>

@@ -17,9 +17,9 @@ describe("normalizarRota — clínica", () => {
     [`/pacientes/${CUID}/planos/${CUID}/editar`, "/pacientes/[id]/planos/[id]/editar"],
     [`/pacientes/${CUID}/exames/${CUID}/comparar`, "/pacientes/[id]/exames/[id]/comparar"],
     [`/pacientes/${CUID}/cobrancas/novo`, "/pacientes/[id]/cobrancas/novo"],
-    ["/biblioteca-movimento", "/biblioteca-movimento"],
-    ["/biblioteca-movimento/goniometria", "/biblioteca-movimento/goniometria"],
-    [`/biblioteca-movimento/goniometria/${CUID}`, "/biblioteca-movimento/goniometria/[id]"],
+    ["/biblioteca-goniometria", "/biblioteca-goniometria"],
+    ["/biblioteca-goniometria/novo", "/biblioteca-goniometria/novo"],
+    [`/biblioteca-goniometria/${CUID}`, "/biblioteca-goniometria/[id]"],
     ["/biblioteca/categorias/novo", "/biblioteca/categorias/novo"],
     [`/biblioteca/exercicios/${CUID}/editar`, "/biblioteca/exercicios/[id]/editar"],
     ["/agenda", "/agenda"],
@@ -47,7 +47,7 @@ describe("normalizarRota — clínica", () => {
   });
 
   it("segmento estático longo não vira [id]", () => {
-    expect(normalizarRota("/biblioteca-movimento")?.chave).toBe("/biblioteca-movimento");
+    expect(normalizarRota("/biblioteca-goniometria")?.chave).toBe("/biblioteca-goniometria");
   });
 });
 

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { updatePaciente } from "@/actions/pacientes";
 import { PacienteForm } from "@/components/pacientes/paciente-form";
+import { ymdDataSemHora } from "@/lib/format";
 
 export default async function EditarPacientePage({
   params,
@@ -29,7 +30,7 @@ export default async function EditarPacientePage({
         defaultValues={{
           ...paciente,
           dataNascimento: paciente.dataNascimento
-            ? paciente.dataNascimento.toISOString().slice(0, 10)
+            ? ymdDataSemHora(paciente.dataNascimento)
             : null,
         }}
         mode="edit"

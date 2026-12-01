@@ -12,7 +12,7 @@ Top-level Next.js App Router tree for FisioTrainer. Defines the HTML document ro
 - `[page.tsx:Home]`: Default-exported Server Component for `/` that unconditionally calls `redirect("/dashboard")` (`next/navigation`).
 
 ### Subdirectories
-- [(app)](./%28app%29/README.md) — Authenticated clinic workspace shell (`AppLayout`) and 16 internal management route groups (agenda, biblioteca, biblioteca-movimento, cobrancas, configuracoes, contratos, curadoria, dashboard, evolucoes, exames, logs, pacientes, planos, servicos, treinos, usuarios).
+- [(app)](./%28app%29/README.md) — Authenticated clinic workspace shell (`AppLayout`) and 16 internal management route groups (agenda, biblioteca, biblioteca-goniometria, cobrancas, configuracoes, contratos, curadoria, dashboard, evolucoes, exames, logs, pacientes, planos, servicos, treinos, usuarios).
 - [(auth)](./%28auth%29/README.md) — Public authentication route group containing `/login`.
 - [api](./api/README.md) — NextAuth catch-all API handler (`/api/auth/[...nextauth]`) and authenticated staff PDF endpoints for contracts, patient documents, evolutions, exam execution comparisons/reports, and plan assignment receipts.
 - [compartilhado](./compartilhado/README.md) — Public and token-scoped shared routes for electronic contract signing (`/compartilhado/contrato/[token]`), shared exercises (`/compartilhado/exercicios/[id]`), patient portal (`/compartilhado/paciente/[token]`), and public active workouts (`/compartilhado/treinos/[pacienteId]`).

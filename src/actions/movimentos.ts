@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { movimentoSchema } from "@/lib/validations/movimento";
 import { exigirSessao } from "@/lib/sessao";
+import { formatarGrauIdeal } from "@/lib/goniometria-ideal";
+import { lerCsvMovimentos } from "@/lib/movimentos-csv";
 
 const PAGE_SIZE = 10;
-const ROUTE = "/biblioteca-movimento/goniometria";
+const ROUTE = "/biblioteca-goniometria";
 
 export async function listMovimentos(filters: { q?: string }, page: number) {
   await exigirSessao();
@@ -32,11 +34,22 @@ export async function listMovimentos(filters: { q?: string }, page: number) {
   };
 }
 
+/** Opções do campo Goniometria no exame, com o grau ideal já formatado. */
 export async function listAllMovimentos() {
   await exigirSessao();
-  return prisma.movimento.findMany({
+  const movimentos = await prisma.movimento.findMany({
     orderBy: { nome: "asc" },
-    select: { id: true, nome: true, grauIdeal: true },
+    select: { id: true, nome: true, grauInicial: true, grauIdealMin: true, grauIdealMax: true },
+  });
+  return movimentos.map((m) => ({ id: m.id, nome: m.nome, grauIdeal: formatarGrauIdeal(m) }));
+}
+
+function lerFormulario(formData: FormData) {
+  return movimentoSchema.safeParse({
+    nome: formData.get("nome"),
+    grauInicial: formData.get("grauInicial"),
+    grauIdealMin: formData.get("grauIdealMin"),
+    grauIdealMax: formData.get("grauIdealMax"),
   });
 }
 
@@ -50,10 +63,7 @@ export async function createMovimento(
   formData: FormData,
 ): Promise<MovimentoActionState> {
   await exigirSessao();
-  const parsed = movimentoSchema.safeParse({
-    nome: formData.get("nome"),
-    grauIdeal: formData.get("grauIdeal"),
-  });
+  const parsed = lerFormulario(formData);
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
@@ -79,10 +89,7 @@ export async function updateMovimento(
   formData: FormData,
 ): Promise<MovimentoActionState> {
   await exigirSessao();
-  const parsed = movimentoSchema.safeParse({
-    nome: formData.get("nome"),
-    grauIdeal: formData.get("grauIdeal"),
-  });
+  const parsed = lerFormulario(formData);
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
@@ -114,14 +121,6 @@ export type ImportMovimentosState = {
   imported?: number;
 };
 
-function parseCsv(text: string): string[][] {
-  return text
-    .split(/\r\n|\r|\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .map((line) => line.split(/[,;]/).map((cell) => cell.trim().replace(/^"|"$/g, "")));
-}
-
 export async function importMovimentosCsv(
   _prevState: ImportMovimentosState,
   formData: FormData,
@@ -133,28 +132,7 @@ export async function importMovimentosCsv(
     return { error: "Selecione um arquivo CSV." };
   }
 
-  const text = await file.text();
-  const rows = parseCsv(text);
-
-  if (rows.length === 0) {
-    return { error: "Arquivo CSV vazio." };
-  }
-
-  const header = rows[0].map((cell) => cell.toLowerCase());
-  const nomeIdx = header.findIndex((cell) => cell.includes("nome"));
-  const grauIdx = header.findIndex((cell) => cell.includes("grau"));
-
-  const hasHeader = nomeIdx !== -1 && grauIdx !== -1;
-  const dataRows = hasHeader ? rows.slice(1) : rows;
-  const colNome = hasHeader ? nomeIdx : 0;
-  const colGrau = hasHeader ? grauIdx : 1;
-
-  const registros = dataRows
-    .map((row) => ({
-      nome: row[colNome]?.trim() ?? "",
-      grauIdeal: row[colGrau]?.trim() ?? "",
-    }))
-    .filter((r) => r.nome.length > 0 && r.grauIdeal.length > 0);
+  const { registros } = lerCsvMovimentos(await file.text());
 
   if (registros.length === 0) {
     return { error: "Nenhum registro válido encontrado no CSV." };
@@ -165,7 +143,11 @@ export async function importMovimentosCsv(
       prisma.movimento.upsert({
         where: { nome: registro.nome },
         create: registro,
-        update: { grauIdeal: registro.grauIdeal },
+        update: {
+          grauInicial: registro.grauInicial,
+          grauIdealMin: registro.grauIdealMin,
+          grauIdealMax: registro.grauIdealMax,
+        },
       }),
     ),
   );

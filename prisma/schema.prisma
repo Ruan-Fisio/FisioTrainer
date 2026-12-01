@@ -41,12 +41,89 @@ model User {
   updatedAt            DateTime                     @updatedAt
 }
 
+/// Movimento da Biblioteca de Goniometria. Grau ideal estruturado (ver
+/// src/lib/goniometria-ideal.ts): parte de `grauInicial` e o grau final ideal é
+/// `grauIdealMax` ou a faixa `grauIdealMin`–`grauIdealMax`.
 model Movimento {
-  id        String   @id @default(cuid())
-  nome      String   @unique
-  grauIdeal String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  nome         String   @unique
+  grauInicial  Int      @default(0)
+  grauIdealMin Int?
+  grauIdealMax Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// Biblioteca montada no Construtor de Testes Especiais (spec 008): uma lista de
+/// itens (ex.: testes de ombro) com campos definidos pelo profissional.
+model BibliotecaTeste {
+  id        String                 @id @default(cuid())
+  nome      String                 @unique
+  descricao String?
+  campos    BibliotecaTesteCampo[]
+  itens     BibliotecaTesteItem[]
+  colunas   ExameCampoColuna[]
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+}
+
+enum EscopoCampoBiblioteca {
+  /// Atributo do item, cadastrado na biblioteca (descrição, imagem…).
+  CADASTRO
+  /// Preenchido na avaliação para cada item escolhido (Positivo/Negativo…).
+  RESULTADO
+}
+
+enum TipoCampoBiblioteca {
+  TEXTO_CURTO
+  TEXTO_LONGO
+  NUMERO
+  /// Grau inicial + faixa ideal, como na Goniometria (src/lib/goniometria-ideal.ts).
+  FAIXA_GRAUS
+  OPCOES
+  IMAGEM
+  /// Inteiro entre `escalaMin` e `escalaMax` (ex.: 0–10).
+  ESCALA
+  /// Grau alcançado (°).
+  GRAU
+}
+
+/// Campo de uma biblioteca. Exclusão lógica (`excluidoEm`): os valores já
+/// gravados em itens/execuções continuam no JSON, só saem do formulário.
+model BibliotecaTesteCampo {
+  id           String                @id @default(cuid())
+  bibliotecaId String
+  biblioteca   BibliotecaTeste       @relation(fields: [bibliotecaId], references: [id], onDelete: Cascade)
+  nome         String
+  escopo       EscopoCampoBiblioteca
+  tipo         TipoCampoBiblioteca
+  ordem        Int
+  obrigatorio  Boolean               @default(false)
+  opcoes       String[]              @default([])
+  unidade      String?
+  escalaMin    Int?
+  escalaMax    Int?
+  /// Campo de opções de cadastro que agrupa os itens (ex.: Região). No máximo um por biblioteca.
+  agrupador    Boolean               @default(false)
+  excluidoEm   DateTime?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@index([bibliotecaId, ordem])
+}
+
+/// Item de uma biblioteca (ex.: "Teste de Neer"). `valores` = `{ [campoId]: valor }`,
+/// validado por `montarSchemaItem` (src/lib/biblioteca-teste.ts).
+model BibliotecaTesteItem {
+  id           String          @id @default(cuid())
+  bibliotecaId String
+  biblioteca   BibliotecaTeste @relation(fields: [bibliotecaId], references: [id], onDelete: Cascade)
+  nome         String
+  valores      Json            @default("{}")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@unique([bibliotecaId, nome])
 }
 
 model Categoria {
@@ -86,6 +163,10 @@ enum TipoCampoExame {
   /// `formula` (ver src/lib/exame-formula.ts). Valor nunca é gravado em
   /// `ExameExecucaoValor`. Só existe em campo não-repetível.
   CALCULADO
+  /// Itens de uma biblioteca do Construtor de Testes Especiais (`bibliotecaId`).
+  /// Valor = JSON `[{ itemId, nome, grupo, resultados }]` — ler com
+  /// `parseValorBiblioteca` (src/lib/biblioteca-teste.ts).
+  BIBLIOTECA
 }
 
 enum DirecaoIdealCampo {
@@ -178,6 +259,9 @@ model ExameCampoColuna {
   /// Fórmula da coluna CALCULADO, ex: "{Peso} / ({Altura} * {Altura})" —
   /// referencia outras colunas do exame pelo título. Nula para os demais tipos.
   formula            String?
+  /// Biblioteca usada pela coluna BIBLIOTECA. Restrict: biblioteca em uso não é apagada.
+  bibliotecaId       String?
+  biblioteca         BibliotecaTeste?     @relation(fields: [bibliotecaId], references: [id], onDelete: Restrict)
   campoId            String
   campo              ExameCampo           @relation(fields: [campoId], references: [id], onDelete: Cascade)
   valores            ExameExecucaoValor[]
@@ -197,7 +281,7 @@ model Paciente {
   id                    String                        @id @default(cuid())
   nome                  String
   sexo                  Sexo?
-  idade                 Int?
+  /// Data pura (meia-noite UTC). A idade nunca é gravada no cadastro: sempre calculada (src/lib/idade.ts).
   dataNascimento        DateTime?
   cpf                   String?                       @unique
   email                 String?
@@ -835,19 +919,22 @@ model ExameEdicaoPresenca {
 }
 
 model ExameExecucao {
-  id          String                @id @default(cuid())
-  tipo        TipoExecucaoExame
-  data        DateTime              @default(now())
-  exameId     String
-  exame       Exame                 @relation(fields: [exameId], references: [id], onDelete: Cascade)
-  pacienteId  String
-  paciente    Paciente              @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
-  avaliacaoId String?
-  avaliacao   ExameExecucao?        @relation("AvaliacaoRetornos", fields: [avaliacaoId], references: [id], onDelete: Cascade)
-  retornos    ExameExecucao[]       @relation("AvaliacaoRetornos")
-  valores     ExameExecucaoValor[]
-  imagens     ExameExecucaoImagem[]
-  createdAt   DateTime              @default(now())
+  id            String                @id @default(cuid())
+  tipo          TipoExecucaoExame
+  data          DateTime              @default(now())
+  exameId       String
+  exame         Exame                 @relation(fields: [exameId], references: [id], onDelete: Cascade)
+  pacienteId    String
+  paciente      Paciente              @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  avaliacaoId   String?
+  avaliacao     ExameExecucao?        @relation("AvaliacaoRetornos", fields: [avaliacaoId], references: [id], onDelete: Cascade)
+  retornos      ExameExecucao[]       @relation("AvaliacaoRetornos")
+  valores       ExameExecucaoValor[]
+  imagens       ExameExecucaoImagem[]
+  /// Idade do paciente congelada na criação (pela data de nascimento) — é o {Idade} das
+  /// fórmulas desta execução; nunca muda na edição. Ver src/lib/idade.ts.
+  idadePaciente Int?
+  createdAt     DateTime              @default(now())
 }
 
 model ExameExecucaoValor {

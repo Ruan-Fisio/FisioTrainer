@@ -111,7 +111,9 @@ describe("tabela de referência no cálculo", () => {
       { sexo: "MASCULINO", idade: null },
       compilarTabelas([flex]),
     );
-    expect(Object.values(r.opcoesAutomaticas.get("cls")?.erros ?? {})[0]).toContain("Idade");
+    expect(Object.values(r.opcoesAutomaticas.get("cls")?.erros ?? {})[0]).toContain(
+      "data de nascimento do paciente",
+    );
   });
 
   it("chave pode ser uma coluna do exame, inclusive calculada", () => {

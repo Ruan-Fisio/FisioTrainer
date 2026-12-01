@@ -82,6 +82,16 @@ export function ymdDataSemHora(data: Date | string) {
   return formatInTimeZone(new Date(data), "UTC", "yyyy-MM-dd");
 }
 
+/**
+ * Converte "YYYY-MM-DD" (ex. `<input type="date">`) em campo de **data pura**: meia-noite
+ * UTC daquele dia — o inverso de `ymdDataSemHora`. Formato inválido devolve `null`.
+ */
+export function dataSemHoraDeYmd(ymd: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  const data = new Date(`${ymd}T00:00:00.000Z`);
+  return Number.isNaN(data.getTime()) || ymdDataSemHora(data) !== ymd ? null : data;
+}
+
 /** Reformata uma string "YYYY-MM-DD" para "DD/MM/YYYY" sem passar por `Date`/fuso. */
 export function formatarYmd(ymd: string) {
   const [ano, mes, dia] = ymd.split("-");

@@ -1,4 +1,4 @@
-# Editar Movimento Route (`biblioteca-movimento/goniometria/[id]`)
+# Editar Movimento Route (`biblioteca-goniometria/[id]`)
 
 ## Overview
 Dynamic Next.js App Router page for editing an existing goniometry movement definition. Loads the movement record by `id` from Prisma and renders `MovimentoForm` in edit mode bound to the `updateMovimento` server action.

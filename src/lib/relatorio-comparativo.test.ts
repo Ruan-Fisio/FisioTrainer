@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { acrescentarValoresCalculados } from "./comparacao-rapida";
 import {
   graficosDaSecao,
+  formatarNumeroGrafico,
   montarComparativo,
+  montarDadosPaciente,
   montarRelatorioIndividual,
   montarSessaoIndividual,
   numeroParaGrafico,
@@ -142,10 +144,19 @@ describe("montarRelatorioIndividual", () => {
       {
         colunaId: "gonio",
         linha: 0,
-        valor: JSON.stringify([{ nome: "Flexão", lado: "Direito", grauAlcancado: "120" }]),
+        valor: JSON.stringify([
+          { nome: "Flexão", lado: "Direito", grauAlcancado: "120" },
+          { nome: "Extensão cervical", grauAlcancado: "70" },
+          { nome: "Extensão cervical", lado: "Esquerdo", grauAlcancado: "80" },
+          { nome: "Extensão cotovelo", grauAlcancado: "10" },
+        ]),
       },
     ],
-    [{ nome: "Flexão", grauIdeal: "0-140" }],
+    [
+      { nome: "Flexão", grauInicial: 0, grauIdealMin: null, grauIdealMax: 140 },
+      { nome: "Extensão cervical", grauInicial: 0, grauIdealMin: 60, grauIdealMax: 75 },
+      { nome: "Extensão cotovelo", grauInicial: 145, grauIdealMin: null, grauIdealMax: 0 },
+    ],
   );
 
   it("só traz seções com campos preenchidos", () => {
@@ -165,12 +176,25 @@ describe("montarRelatorioIndividual", () => {
   });
 
   it("Goniometria lista o movimento com grau ideal e distância ao alvo", () => {
-    const [flexao] = secoes[1].linhas;
-    expect(flexao.rotulo).toBe("Flexão");
+    const flexao = secoes[1].linhas.find((l) => l.rotulo === "Flexão")!;
     expect(flexao.lado).toBe("Direito");
-    expect(flexao.valorIdeal).toBe("0-140");
+    expect(flexao.valorIdeal).toBe("0° → 140°");
     expect(flexao.avaliacaoDist).toBe(-20);
     expect(flexao.retornoValor).toBeNull();
+  });
+
+  it("Goniometria com faixa ideal: dentro = 0, acima = positivo", () => {
+    const cervical = secoes[1].linhas.filter((l) => l.rotulo === "Extensão cervical");
+    expect(cervical.map((l) => [l.valorIdeal, l.avaliacaoDist])).toEqual([
+      ["0° → 60°–75°", 0],
+      ["0° → 60°–75°", 5],
+    ]);
+  });
+
+  it("Goniometria de movimento de volta (145° → 0°): faltar 10° = +10", () => {
+    const cotovelo = secoes[1].linhas.find((l) => l.rotulo === "Extensão cotovelo")!;
+    expect(cotovelo.valorIdeal).toBe("145° → 0°");
+    expect(cotovelo.avaliacaoDist).toBe(10);
   });
 
   it("gráficos só com a barra da execução", () => {
@@ -188,5 +212,42 @@ describe("montarSessaoIndividual", () => {
       { label: "Tipo", valor: "Retorno" },
       { label: "Data", valor: "10/11/2026 14:00" },
     ]);
+  });
+});
+
+describe("formatarNumeroGrafico", () => {
+  it("até uma casa decimal com vírgula", () => {
+    expect(formatarNumeroGrafico(30.5)).toBe("30,5");
+    expect(formatarNumeroGrafico(54)).toBe("54");
+    expect(formatarNumeroGrafico(20.515)).toBe("20,5");
+    expect(formatarNumeroGrafico(-0.01)).toBe("0");
+  });
+});
+
+describe("montarDadosPaciente", () => {
+  const paciente = {
+    nome: "Ana",
+    dataNascimento: new Date("1991-05-10T00:00:00.000Z"),
+    cpf: null,
+    contato: null,
+    endereco: null,
+    objetivo: null,
+    doencasPreexistentes: null,
+    cirurgiasAnteriores: null,
+    medicamentos: null,
+    historicoClinico: null,
+  };
+
+  it("mostra a idade recebida (congelada na execução) e a data de nascimento", () => {
+    expect(montarDadosPaciente(paciente, 34)).toEqual([
+      { label: "Nome", valor: "Ana" },
+      { label: "Idade", valor: "34 anos" },
+      { label: "Data de nascimento", valor: "10/05/1991" },
+    ]);
+  });
+
+  it("sem idade, a linha some", () => {
+    const linhas = montarDadosPaciente({ ...paciente, dataNascimento: null }, null);
+    expect(linhas).toEqual([{ label: "Nome", valor: "Ana" }]);
   });
 });

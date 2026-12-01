@@ -1,5 +1,11 @@
 import { parseGoniometriaValor } from "@/lib/goniometria";
 import { formatarDataSemHora } from "@/lib/format";
+import { formatarIdade } from "@/lib/idade";
+import {
+  faixaGrauIdeal,
+  formatarGrauIdeal,
+  type GrauIdeal,
+} from "@/lib/goniometria-ideal";
 
 export type ExameParaComparativo = {
   secoes: {
@@ -25,7 +31,7 @@ export type ExameParaComparativo = {
 
 export type ValorExecucao = { colunaId: string; valor: string; linha: number };
 
-export type MovimentoIdeal = { nome: string; grauIdeal: string };
+export type MovimentoIdeal = { nome: string } & GrauIdeal;
 
 export type Classificacao = "proximo" | "moderado" | "distante";
 
@@ -55,7 +61,6 @@ export type SecaoComparativo = {
 
 export type PacienteInfo = {
   nome: string;
-  idade: number | null;
   dataNascimento: Date | null;
   cpf: string | null;
   contato: string | null;
@@ -69,10 +74,12 @@ export type PacienteInfo = {
 
 export type LinhaInfo = { label: string; valor: string };
 
-export function montarDadosPaciente(paciente: PacienteInfo): LinhaInfo[] {
+/** `idade`: a congelada na execução impressa (individual) ou na mais recente (comparativo). */
+export function montarDadosPaciente(paciente: PacienteInfo, idade: number | null): LinhaInfo[] {
+  const idadeTexto = formatarIdade(idade);
   return [
     { label: "Nome", valor: paciente.nome },
-    paciente.idade ? { label: "Idade", valor: `${paciente.idade} anos` } : null,
+    idadeTexto ? { label: "Idade", valor: idadeTexto } : null,
     paciente.dataNascimento
       ? {
           label: "Data de nascimento",
@@ -139,6 +146,12 @@ export type GraficoSecao = {
   itens: ItemGrafico[];
   sufixo: string;
 };
+
+/** Valor escrito na ponta da barra: até 1 casa decimal, vírgula decimal. */
+export function formatarNumeroGrafico(valor: number): string {
+  const arredondado = Math.round(valor * 10) / 10;
+  return String(Object.is(arredondado, -0) ? 0 : arredondado).replace(".", ",");
+}
 
 function chunk<T>(itens: T[], tamanho: number): T[][] {
   const grupos: T[][] = [];
@@ -214,21 +227,6 @@ export function calcularDistancia(
   if (valor < faixa.min) return valor - faixa.min;
   if (valor > faixa.max) return valor - faixa.max;
   return 0;
-}
-
-/**
- * Só para Goniometria: o grau ideal de um movimento é cadastrado como uma
- * amplitude com direção (ex: "0-145" x "145-0" descrevem o mesmo intervalo,
- * mas com sentidos opostos de evolução). O alvo é sempre o ÚLTIMO número da
- * string — é isso que faz a distância "virar" dependendo da ordem em que os
- * números foram cadastrados no grau ideal do movimento.
- */
-export function parseAlvoGoniometria(
-  texto: string | null | undefined,
-): number | null {
-  if (!texto) return null;
-  const numeros = extrairNumeros(texto);
-  return numeros.length > 0 ? numeros[numeros.length - 1] : null;
 }
 
 /**
@@ -351,14 +349,16 @@ export function montarComparativo(
               );
               const nome = (avalEntry ?? retEntry)!.nome;
               const lado = (avalEntry ?? retEntry)!.lado;
-              const idealTexto = movimentoPorNome.get(nome)?.grauIdeal ?? null;
-              const alvo = parseAlvoGoniometria(idealTexto);
+              const movimento = movimentoPorNome.get(nome);
+              const idealTexto = movimento ? formatarGrauIdeal(movimento) : null;
+              // Dentro da faixa ideal = 0; abaixo = negativo; acima = positivo.
+              const faixa = movimento ? faixaGrauIdeal(movimento) : null;
               const avalNum = parseNumero(avalEntry?.grauAlcancado);
               const retNum = parseNumero(retEntry?.grauAlcancado);
               const avalDist =
-                alvo !== null && avalNum !== null ? avalNum - alvo : null;
+                faixa && avalNum !== null ? calcularDistancia(avalNum, faixa) : null;
               const retDist =
-                alvo !== null && retNum !== null ? retNum - alvo : null;
+                faixa && retNum !== null ? calcularDistancia(retNum, faixa) : null;
               const progresso =
                 avalDist !== null && retDist !== null
                   ? Math.abs(avalDist) - Math.abs(retDist)

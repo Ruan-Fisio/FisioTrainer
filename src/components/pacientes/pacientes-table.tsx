@@ -12,6 +12,7 @@ import {
   PacienteCard,
 } from "@/components/pacientes/paciente-list-item";
 import { PaginationControls } from "@/components/filters/pagination-controls";
+import { idadeEmAnos } from "@/lib/idade";
 
 export async function PacientesTable({
   page,
@@ -49,7 +50,7 @@ export async function PacientesTable({
             key={paciente.id}
             id={paciente.id}
             nome={paciente.nome}
-            idade={paciente.idade}
+            idade={idadeEmAnos(paciente.dataNascimento)}
             contato={paciente.contato}
             execucoesCount={paciente._count.execucoes}
           />
@@ -74,7 +75,7 @@ export async function PacientesTable({
                 key={paciente.id}
                 id={paciente.id}
                 nome={paciente.nome}
-                idade={paciente.idade}
+                idade={idadeEmAnos(paciente.dataNascimento)}
                 contato={paciente.contato}
                 execucoesCount={paciente._count.execucoes}
               />

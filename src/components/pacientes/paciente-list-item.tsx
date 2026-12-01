@@ -5,10 +5,12 @@ import { ClipboardList } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { PacienteRowActions } from "@/components/pacientes/paciente-row-actions";
+import { formatarIdade } from "@/lib/idade";
 
 type PacienteListItemProps = {
   id: string;
   nome: string;
+  /** Calculada pela data de nascimento (hoje). */
   idade: number | null;
   contato: string | null;
   execucoesCount: number;
@@ -66,7 +68,7 @@ export function PacienteCard({
           <PacienteRowActions id={id} nome={nome} />
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {idade != null && <span>{idade} anos</span>}
+          {idade != null && <span>{formatarIdade(idade)}</span>}
           {contato && <span>{contato}</span>}
         </div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">

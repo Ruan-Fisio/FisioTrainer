@@ -25,6 +25,7 @@ import {
   type ImagemNova,
 } from "@/lib/validations/exame-imagens";
 import { exigirSessao, exigirSessaoOuPortal, pacienteDoPortal } from "@/lib/sessao";
+import { idadeDaExecucao, idadeEmAnos } from "@/lib/idade";
 
 export async function listAllExamesCompletos() {
   await exigirSessao();
@@ -64,11 +65,11 @@ export async function getExecucao(id: string) {
   await exigirSessaoOuPortal();
   // No portal, só execuções do próprio paciente do token.
   const doPortal = pacienteDoPortal();
-  return prisma.exameExecucao.findFirst({
+  const execucao = await prisma.exameExecucao.findFirst({
     where: { id, ...(doPortal ? { pacienteId: doPortal } : {}) },
     include: {
       paciente: {
-        select: { id: true, nome: true, sexo: true, idade: true },
+        select: { id: true, nome: true, sexo: true, dataNascimento: true },
       },
       exame: {
         include: {
@@ -91,6 +92,14 @@ export async function getExecucao(id: string) {
       valores: true,
     },
   });
+  if (!execucao) return null;
+  const { dataNascimento, ...paciente } = execucao.paciente;
+  return {
+    ...execucao,
+    paciente,
+    // `{Idade}` desta execução: a congelada na criação (ver src/lib/idade.ts).
+    idadePaciente: idadeDaExecucao(execucao.idadePaciente, dataNascimento, execucao.data),
+  };
 }
 
 /**
@@ -121,7 +130,6 @@ export async function getComparativo(avaliacaoId: string, retornoId: string) {
             id: true,
             nome: true,
             sexo: true,
-            idade: true,
             dataNascimento: true,
             cpf: true,
             contato: true,
@@ -151,9 +159,11 @@ export async function getComparativo(avaliacaoId: string, retornoId: string) {
     }),
     prisma.exameExecucao.findUnique({
       where: { id: retornoId },
-      select: { id: true, data: true, avaliacaoId: true, valores: true },
+      select: { id: true, data: true, avaliacaoId: true, idadePaciente: true, valores: true },
     }),
-    prisma.movimento.findMany({ select: { nome: true, grauIdeal: true } }),
+    prisma.movimento.findMany({
+      select: { nome: true, grauInicial: true, grauIdealMin: true, grauIdealMax: true },
+    }),
   ]);
 
   if (
@@ -165,11 +175,18 @@ export async function getComparativo(avaliacaoId: string, retornoId: string) {
     return null;
   }
 
-  // CALCULADO nunca é gravado: recalcula em cada execução para entrar na comparação.
+  // CALCULADO nunca é gravado: recalcula em cada execução para entrar na comparação,
+  // cada uma com a sua idade congelada.
+  const nascimento = avaliacao.paciente.dataNascimento;
+  const idadeAvaliacao = idadeDaExecucao(avaliacao.idadePaciente, nascimento, avaliacao.data);
+  const idadeRetorno = idadeDaExecucao(retorno.idadePaciente, nascimento, retorno.data);
   const [avaliacaoComCalculados, retornoComCalculados] = acrescentarValoresCalculados(
     avaliacao.exame,
-    [{ valores: avaliacao.valores }, { valores: retorno.valores }],
-    { sexo: avaliacao.paciente.sexo, idade: avaliacao.paciente.idade },
+    [
+      { valores: avaliacao.valores, idade: idadeAvaliacao },
+      { valores: retorno.valores, idade: idadeRetorno },
+    ],
+    (e) => ({ sexo: avaliacao.paciente.sexo, idade: e.idade }),
     variaveisComTabelas(parseVariaveis(avaliacao.exame.variaveis), avaliacao.exame.tabelas),
   );
 
@@ -189,6 +206,8 @@ export async function getComparativo(avaliacaoId: string, retornoId: string) {
     },
     avaliacaoData: avaliacao.data,
     retornoData: retorno.data,
+    // Cabeçalho "Dados do paciente": idade da execução mais recente do relatório.
+    idadeReferencia: retorno.data >= avaliacao.data ? idadeRetorno : idadeAvaliacao,
     secoes,
   };
 }
@@ -205,7 +224,6 @@ export async function getRelatorioIndividual(execucaoId: string) {
             id: true,
             nome: true,
             sexo: true,
-            idade: true,
             dataNascimento: true,
             cpf: true,
             contato: true,
@@ -244,16 +262,23 @@ export async function getRelatorioIndividual(execucaoId: string) {
         },
       },
     }),
-    prisma.movimento.findMany({ select: { nome: true, grauIdeal: true } }),
+    prisma.movimento.findMany({
+      select: { nome: true, grauInicial: true, grauIdealMin: true, grauIdealMax: true },
+    }),
   ]);
 
   if (!execucao) return null;
 
   // CALCULADO nunca é gravado: recalcula para entrar no relatório.
+  const idadePaciente = idadeDaExecucao(
+    execucao.idadePaciente,
+    execucao.paciente.dataNascimento,
+    execucao.data,
+  );
   const [comCalculados] = acrescentarValoresCalculados(
     execucao.exame,
     [{ valores: execucao.valores }],
-    { sexo: execucao.paciente.sexo, idade: execucao.paciente.idade },
+    { sexo: execucao.paciente.sexo, idade: idadePaciente },
     variaveisComTabelas(parseVariaveis(execucao.exame.variaveis), execucao.exame.tabelas),
   );
 
@@ -266,6 +291,7 @@ export async function getRelatorioIndividual(execucaoId: string) {
     },
     tipo: execucao.tipo,
     data: execucao.data,
+    idadePaciente,
     // Exame completo para legendar os anexos na ordem do exame.
     exameEstrutura: execucao.exame,
     anexos: execucao.imagens,
@@ -281,7 +307,7 @@ export async function getComparacaoRapida(
   const avaliacao = await prisma.exameExecucao.findUnique({
     where: { id: avaliacaoId },
     include: {
-      paciente: { select: { id: true, nome: true, sexo: true, idade: true } },
+      paciente: { select: { id: true, nome: true, sexo: true, dataNascimento: true } },
       exame: {
         include: {
           secoes: {
@@ -310,20 +336,31 @@ export async function getComparacaoRapida(
 
   if (retornos.length !== idsUnicos.length) return null;
 
+  const { dataNascimento, ...paciente } = avaliacao.paciente;
+  const comIdade = <T extends { data: Date; idadePaciente: number | null }>(e: T) => ({
+    ...e,
+    idade: idadeDaExecucao(e.idadePaciente, dataNascimento, e.data),
+  });
   const execucoes = acrescentarValoresCalculados(
     avaliacao.exame,
-    [
-      { id: avaliacao.id, tipo: avaliacao.tipo, data: avaliacao.data, valores: avaliacao.valores },
-      ...retornos.map((r) => ({ id: r.id, tipo: r.tipo, data: r.data, valores: r.valores })),
-    ].sort((a, b) => a.data.getTime() - b.data.getTime()),
-    { sexo: avaliacao.paciente.sexo, idade: avaliacao.paciente.idade },
+    [avaliacao, ...retornos]
+      .map((e) => ({
+        id: e.id,
+        tipo: e.tipo,
+        data: e.data,
+        idadePaciente: e.idadePaciente,
+        valores: e.valores,
+      }))
+      .map(comIdade)
+      .sort((a, b) => a.data.getTime() - b.data.getTime()),
+    (e) => ({ sexo: paciente.sexo, idade: e.idade }),
     variaveisComTabelas(parseVariaveis(avaliacao.exame.variaveis), avaliacao.exame.tabelas),
   );
 
   const secoes = montarLinhasComparacaoRapida(avaliacao.exame, execucoes);
 
   return {
-    paciente: avaliacao.paciente,
+    paciente,
     exame: { id: avaliacao.exame.id, nome: avaliacao.exame.nome },
     execucoes: execucoes.map((e) => ({ id: e.id, tipo: e.tipo, data: e.data })),
     secoes,
@@ -470,6 +507,16 @@ async function vincularImagens(
   return falhas;
 }
 
+/** Data da nova execução e a idade do paciente nela, congelada (`{Idade}` das fórmulas). */
+async function idadeCongeladaAgora(pacienteId: string) {
+  const data = new Date();
+  const paciente = await prisma.paciente.findUnique({
+    where: { id: pacienteId },
+    select: { dataNascimento: true },
+  });
+  return { data, idadePaciente: idadeEmAnos(paciente?.dataNascimento, data) };
+}
+
 export async function createAvaliacao(
   pacienteId: string,
   _prevState: ExameExecucaoActionState,
@@ -482,10 +529,12 @@ export async function createAvaliacao(
     return { error: parsed?.error.issues[0]?.message ?? "Dados inválidos." };
   }
 
+  const congelada = await idadeCongeladaAgora(pacienteId);
   const execucao = await prisma.exameExecucao.create({
     data: {
       tipo: "AVALIACAO",
       pacienteId,
+      ...congelada,
       exameId: parsed.data.exameId,
       valores: {
         createMany: {
@@ -531,10 +580,12 @@ export async function createRetorno(
     return { error: "Avaliação não encontrada." };
   }
 
+  const congelada = await idadeCongeladaAgora(pacienteId);
   const execucao = await prisma.exameExecucao.create({
     data: {
       tipo: "RETORNO",
       pacienteId,
+      ...congelada,
       exameId: avaliacao.exameId,
       avaliacaoId,
       valores: {

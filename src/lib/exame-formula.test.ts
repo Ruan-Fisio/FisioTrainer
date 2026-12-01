@@ -777,9 +777,23 @@ describe("variáveis do paciente ({Idade}, {Sexo})", () => {
     expect(f.calculados.get("calc")).toEqual({ valor: 100 });
   });
 
-  it("pede o dado quando o paciente não tem idade/sexo", () => {
+  it("pede o dado quando o paciente não tem idade/sexo (idade vem da data de nascimento)", () => {
     const r = calcularColunas(colunas, bruto, { idade: null, sexo: null });
-    expect(r.calculados.get("calc")).toEqual({ erro: "Preencha Idade e Sexo para calcular" });
+    expect(r.calculados.get("calc")).toEqual({
+      erro: "Preencha a data de nascimento do paciente e Sexo para calcular",
+    });
+  });
+
+  it("coluna Idade vazia pede a coluna, não a data de nascimento", () => {
+    const r = calcularColunas(
+      [
+        { id: "i", titulo: "Idade", tipo: "NUMERO", repetivel: false },
+        { id: "x", titulo: "X", tipo: "CALCULADO", formula: "{Idade} * 2", repetivel: false },
+      ],
+      () => undefined,
+      { idade: null },
+    );
+    expect(r.calculados.get("x")).toEqual({ erro: "Preencha Idade para calcular" });
   });
 
   it("validação aceita as variáveis e coluna com o mesmo nome continua válida", () => {

@@ -67,7 +67,7 @@ const COR_TIPO: Record<TipoSugestao, string> = {
 };
 
 const DETALHE_PACIENTE: Record<string, string> = {
-  Idade: "idade do paciente (anos)",
+  Idade: "idade do paciente (anos) na data do exame, pela data de nascimento",
   Sexo: "1 = masculino, 0 = feminino",
 };
 

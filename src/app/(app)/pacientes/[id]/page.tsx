@@ -50,6 +50,7 @@ import { PacienteDocumentosTab } from "@/components/pacientes/paciente-documento
 import { AvisoSemAssinatura } from "@/components/documentos/aviso-sem-assinatura";
 import { listarDocumentosPaciente } from "@/actions/documentos-paciente";
 import { formatarDataSemHora } from "@/lib/format";
+import { formatarIdade, idadeEmAnos } from "@/lib/idade";
 import { anoMesBrasilia } from "@/lib/datas-brasilia";
 import { listTreinosPaciente } from "@/actions/treinos-paciente";
 import { TreinosPacienteList } from "@/components/treinos/treinos-paciente-list";
@@ -177,7 +178,7 @@ export default async function PacienteDetailPage({
           <h1 className="text-2xl font-semibold">{paciente.nome}</h1>
           <p className="text-sm text-muted-foreground">
             {[
-              paciente.idade != null ? `${paciente.idade} anos` : null,
+              formatarIdade(idadeEmAnos(paciente.dataNascimento)),
               paciente.dataNascimento ? formatarDataSemHora(paciente.dataNascimento) : null,
               paciente.cpf,
               paciente.contato,

@@ -10,6 +10,8 @@ const LADO_MAXIMO_PX = 1600;
 
 export type ImagemRelatorio = {
   legenda: string;
+  legendaNaSecao: string;
+  secaoId: string | null;
   nomeOriginal: string;
   /** JPEG já com a rotação EXIF aplicada (mesmo referencial do editor). */
   data: Buffer;
@@ -43,9 +45,10 @@ async function prepararImagem(bytes: Uint8Array) {
 }
 
 /**
- * Baixa do storage as imagens da execução para o fim do PDF, na ordem do
- * exame. Falha numa imagem (formato que o sharp não lê, objeto sumido) não
- * derruba o relatório: ela vira item da lista "outros" marcado como falha.
+ * Baixa do storage as imagens da execução para o PDF (cada uma vai para o
+ * bloco da sua seção), na ordem do exame. Falha numa imagem (formato que o
+ * sharp não lê, objeto sumido) não derruba o relatório: ela vira item da
+ * lista "outros" marcado como falha.
  */
 export async function carregarAnexosRelatorio(
   exame: Parameters<typeof organizarAnexosRelatorio>[0],
@@ -62,6 +65,8 @@ export async function carregarAnexosRelatorio(
           ok: true as const,
           imagem: {
             legenda: imagem.legenda,
+            legendaNaSecao: imagem.legendaNaSecao,
+            secaoId: imagem.secaoId,
             nomeOriginal: imagem.nomeOriginal,
             ...preparada,
             anotacoes: lerAnotacoes(imagem.anotacoes),

@@ -169,7 +169,7 @@ export function ExecucaoValores({
     (colunaId) => valorPorChave.get(`${colunaId}::0`),
     {
       sexo: execucao.paciente.sexo,
-      idade: execucao.paciente.idade,
+      idade: execucao.idadePaciente,
     },
     variaveis,
     fonteLinhas,

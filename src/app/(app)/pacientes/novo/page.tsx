@@ -32,7 +32,6 @@ export default async function NovoPacientePage({ searchParams }: PageProps) {
             ? {
                 nome: `${preCadastro.nome} ${preCadastro.sobrenome}`,
                 sexo: null,
-                idade: null,
                 dataNascimento: null,
                 cpf: null,
                 email: null,

@@ -2,6 +2,7 @@ import { ehImagem } from "@/lib/storage-keys";
 
 type ExameParaLegenda = {
   secoes: {
+    id: string;
     nome: string;
     campos: {
       nome: string;
@@ -18,7 +19,14 @@ export type AnexoParaRelatorio = {
   mime: string;
 };
 
-export type AnexoComLegenda<A extends AnexoParaRelatorio> = A & { legenda: string };
+export type AnexoComLegenda<A extends AnexoParaRelatorio> = A & {
+  /** "Seção — Campo — Coluna (entrada N)": para listas fora da seção. */
+  legenda: string;
+  /** Sem o nome da seção: a imagem já aparece dentro do bloco dela. */
+  legendaNaSecao: string;
+  /** Seção do exame onde a imagem foi anexada; null = coluna removida. */
+  secaoId: string | null;
+};
 
 /**
  * Anexos da execução na ordem do exame (seção → campo → coluna → entrada),
@@ -32,19 +40,22 @@ export function organizarAnexosRelatorio<A extends AnexoParaRelatorio>(
 ): { imagens: AnexoComLegenda<A>[]; outros: AnexoComLegenda<A>[] } {
   const colunas = new Map<
     string,
-    { ordem: number; rotulo: string; repetivel: boolean }
+    { ordem: number; rotulo: string; rotuloNaSecao: string; repetivel: boolean; secaoId: string }
   >();
   let ordem = 0;
   for (const secao of exame.secoes) {
     for (const campo of secao.campos) {
       for (const coluna of campo.colunas) {
-        const partes = [secao.nome, campo.nome, coluna.titulo].filter(
+        const naSecao = [campo.nome, coluna.titulo].filter(
           (p) => p && p.trim() !== "",
         );
+        const partes = [secao.nome, ...naSecao].filter((p) => p && p.trim() !== "");
         colunas.set(coluna.id, {
           ordem: ordem++,
           rotulo: partes.join(" — "),
+          rotuloNaSecao: naSecao.join(" — ") || secao.nome,
           repetivel: campo.repetivel,
+          secaoId: secao.id,
         });
       }
     }
@@ -58,12 +69,15 @@ export function organizarAnexosRelatorio<A extends AnexoParaRelatorio>(
         a.anexo.linha - b.anexo.linha ||
         a.indice - b.indice,
     )
-    .map(({ anexo, coluna }) => ({
-      ...anexo,
-      legenda: coluna
-        ? `${coluna.rotulo}${coluna.repetivel ? ` (entrada ${anexo.linha + 1})` : ""}`
-        : anexo.nomeOriginal,
-    }));
+    .map(({ anexo, coluna }) => {
+      const entrada = coluna?.repetivel ? ` (entrada ${anexo.linha + 1})` : "";
+      return {
+        ...anexo,
+        legenda: coluna ? `${coluna.rotulo}${entrada}` : anexo.nomeOriginal,
+        legendaNaSecao: coluna ? `${coluna.rotuloNaSecao}${entrada}` : anexo.nomeOriginal,
+        secaoId: coluna?.secaoId ?? null,
+      };
+    });
 
   return {
     imagens: ordenados.filter((a) => ehImagem(a.mime)),
@@ -81,4 +95,51 @@ export function encaixarNaCaixa(
   if (largura <= 0 || altura <= 0) return { largura: maxLargura, altura: maxAltura };
   const escala = Math.min(maxLargura / largura, maxAltura / altura);
   return { largura: largura * escala, altura: altura * escala };
+}
+
+export type BlocoRelatorio<S, I> = {
+  /** null = imagens de colunas que não existem mais no exame. */
+  secaoId: string | null;
+  nome: string;
+  /** Tabela (e gráfico) da seção; null quando ela só tem imagens. */
+  secao: S | null;
+  imagens: I[];
+};
+
+/**
+ * Intercala as tabelas e as imagens por seção, na ordem do exame, para o PDF
+ * mostrar cada dado com seu gráfico e suas imagens logo abaixo (e não tudo no
+ * fim). Seção sem valor nem imagem não entra; imagens de coluna removida vão
+ * para um bloco final "Outras imagens". Seção da tabela que não está em
+ * `ordem` (não deveria acontecer) entra depois das conhecidas.
+ */
+export function montarBlocosRelatorio<
+  S extends { id: string; nome: string },
+  I extends { secaoId: string | null },
+>(
+  ordem: { id: string; nome: string }[],
+  secoes: S[],
+  imagens: I[],
+): BlocoRelatorio<S, I>[] {
+  const tabelaPorSecao = new Map(secoes.map((s) => [s.id, s]));
+  const conhecidas = new Set(ordem.map((s) => s.id));
+  const blocos: BlocoRelatorio<S, I>[] = [];
+
+  for (const { id, nome } of ordem) {
+    const secao = tabelaPorSecao.get(id) ?? null;
+    const daSecao = imagens.filter((i) => i.secaoId === id);
+    if (secao || daSecao.length > 0) {
+      blocos.push({ secaoId: id, nome, secao, imagens: daSecao });
+    }
+  }
+  for (const secao of secoes) {
+    if (!conhecidas.has(secao.id)) {
+      blocos.push({ secaoId: secao.id, nome: secao.nome, secao, imagens: [] });
+    }
+  }
+  const orfas = imagens.filter((i) => i.secaoId === null || !conhecidas.has(i.secaoId));
+  if (orfas.length > 0) {
+    blocos.push({ secaoId: null, nome: "Outras imagens", secao: null, imagens: orfas });
+  }
+  return blocos;
 }

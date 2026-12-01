@@ -67,10 +67,12 @@ export function MovimentoCsvImport() {
         <DialogHeader>
           <DialogTitle>Importar movimentos via CSV</DialogTitle>
           <DialogDescription>
-            O arquivo deve conter as colunas <strong>Nome</strong> e{" "}
-            <strong>Grau Ideal</strong> (com cabeçalho), separadas por vírgula
-            ou ponto e vírgula. Movimentos com nome já existente terão o grau
-            ideal atualizado.
+            Colunas (com cabeçalho, separadas por vírgula ou ponto e vírgula):{" "}
+            <strong>Nome</strong>, <strong>Inicial</strong>,{" "}
+            <strong>Mínimo</strong> e <strong>Máximo</strong> — inicial e
+            mínimo são opcionais. Também aceita o formato antigo{" "}
+            <strong>Nome</strong> + <strong>Grau</strong> (ex.: “0-30 a 45”).
+            Movimentos com nome já existente terão o grau ideal atualizado.
           </DialogDescription>
         </DialogHeader>
         <form ref={formRef} action={formAction} className="flex flex-col gap-4">

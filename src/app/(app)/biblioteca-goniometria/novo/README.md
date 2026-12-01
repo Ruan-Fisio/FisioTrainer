@@ -1,4 +1,4 @@
-# Novo Movimento Route (`biblioteca-movimento/goniometria/novo`)
+# Novo Movimento Route (`biblioteca-goniometria/novo`)
 
 ## Overview
 Next.js App Router page for creating a new goniometry movement definition. Renders `MovimentoForm` in create mode wired to the `createMovimento` server action.

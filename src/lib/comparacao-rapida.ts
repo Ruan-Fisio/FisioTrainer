@@ -108,13 +108,16 @@ export type ExameParaCalculo = {
  * Recalcula cada coluna calculada, execução por execução (mesma regra do
  * detalhe da execução), e devolve os valores com ela acrescentada na linha
  * dela (0, ou cada entrada em campo repetível), já formatada. Cálculo com erro (dado de origem faltando) fica sem valor.
+ * `{Idade}` de cada execução é a idade congelada nela (`idadeDaExecucao`), não a de hoje.
  */
 export function acrescentarValoresCalculados<
   E extends { valores: ComparacaoRapidaValor[] },
 >(
   exame: ExameParaCalculo,
   execucoes: E[],
-  paciente?: DadosPacienteFormula | null,
+  /** Dados do paciente para `{Idade}`/`{Sexo}` — um objeto para todas as execuções ou
+   * uma função por execução (cada uma tem a sua idade congelada). */
+  paciente?: DadosPacienteFormula | null | ((execucao: E) => DadosPacienteFormula | null),
   variaveis?: VariavelExame[],
 ): E[] {
   const colunas = exame.secoes.flatMap((secao, secaoIndex) =>
@@ -164,7 +167,7 @@ export function acrescentarValoresCalculados<
     const { calculados, valoresDoExame } = calcularColunas(
       colunas,
       (colunaId) => brutos.get(colunaId),
-      paciente,
+      typeof paciente === "function" ? paciente(execucao) : paciente,
       variaveis,
       { linhasDoCampo: linhasDoCampoRepetivel, valor: valorDaLinha },
     );

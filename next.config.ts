@@ -11,6 +11,18 @@ process.env.TZ = process.env.APP_TIMEZONE ?? "America/Sao_Paulo";
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  // "Biblioteca de Movimento > Goniometria" virou só "Biblioteca de Goniometria":
+  // mantém favoritos e links antigos funcionando.
+  async redirects() {
+    return [
+      { source: "/biblioteca-movimento", destination: "/biblioteca-goniometria", permanent: true },
+      {
+        source: "/biblioteca-movimento/goniometria/:path*",
+        destination: "/biblioteca-goniometria/:path*",
+        permanent: true,
+      },
+    ];
+  },
   // Modelos PDF dos documentos do paciente são lidos do disco em runtime
   // (`src/lib/documentos-pdf.ts`) — sem isso a Vercel não os empacota nas funções.
   outputFileTracingIncludes: {

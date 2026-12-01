@@ -3,7 +3,7 @@
  *
  * Regras (docs/metricas.md): a chave gravada é a rota-padrão, nunca um ID ou token.
  * Funciona por TABELA de segmentos estáticos conhecidos — todo segmento fora dela vira
- * `[id]`. Regex de "parece ID" é frágil (ex. `biblioteca-movimento` tem 20 caracteres).
+ * `[id]`. Regex de "parece ID" é frágil (ex. `biblioteca-goniometria` tem 23 caracteres).
  * Rota nova com segmento estático novo → adicionar em `SEGMENTOS_ESTATICOS` (o teste
  * `metricas-rota.test.ts` lista as rotas existentes).
  */
@@ -16,7 +16,7 @@ export type RotaNormalizada = { area: AreaUsoChave; chave: string };
 const TOPOS_CLINICA = new Set([
   "agenda",
   "biblioteca",
-  "biblioteca-movimento",
+  "biblioteca-goniometria",
   "cobrancas",
   "configuracoes",
   "contratos",
@@ -37,7 +37,6 @@ const SEGMENTOS_ESTATICOS = new Set([
   ...TOPOS_CLINICA,
   "categorias",
   "exercicios",
-  "goniometria",
   "novo",
   "nova",
   "editar",

@@ -7,10 +7,9 @@ import {
   montarDadosPaciente,
   montarHistoricoClinico,
   montarSessao,
-  graficosDaSecao,
 } from "@/lib/relatorio-comparativo";
 import { RelatorioPdfDocument } from "@/lib/pdf/relatorio-documento";
-import { formatarDataHora as formatarData } from "@/lib/format";
+import { formatarData as formatarDia, formatarDataHora as formatarData } from "@/lib/format";
 
 export async function GET(
   request: Request,
@@ -51,7 +50,7 @@ export async function GET(
         ? { nome: profissional.name, cref: profissional.cref, crefito: profissional.crefito }
         : null,
       historicoClinico: comparativo.paciente.historicoClinico,
-      dadosPaciente: montarDadosPaciente(comparativo.paciente),
+      dadosPaciente: montarDadosPaciente(comparativo.paciente, comparativo.idadeReferencia),
       historico: montarHistoricoClinico(comparativo.paciente),
       sessao: montarSessao(
         comparativo.exame.nome,
@@ -59,7 +58,10 @@ export async function GET(
         formatarData(comparativo.retornoData),
       ),
       secoes: comparativo.secoes,
-      graficos: comparativo.secoes.flatMap((secao) => graficosDaSecao(secao)),
+      series: [
+        { rotulo: `Avaliação — ${formatarDia(comparativo.avaliacaoData)}`, tipo: "avaliacao" },
+        { rotulo: `Retorno — ${formatarDia(comparativo.retornoData)}`, tipo: "retorno" },
+      ],
       temLinhaComIdeal: comparativo.secoes.some((secao) =>
         secao.linhas.some((linha) => linha.valorIdeal !== null),
       ),

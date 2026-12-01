@@ -41,7 +41,7 @@ export function MovimentoRowActions({
   return (
     <div className="flex items-center justify-end gap-1">
       <Button variant="outline" size="icon" asChild>
-        <Link href={`/biblioteca-movimento/goniometria/${id}`}>
+        <Link href={`/biblioteca-goniometria/${id}`}>
           <Pencil className="size-4" />
           <span className="sr-only">Editar</span>
         </Link>

@@ -8,6 +8,8 @@ import { listAllMovimentos } from "@/actions/movimentos";
 import { ExameExecucaoForm } from "@/components/exame-execucoes/exame-execucao-form";
 import { montarValoresSombra } from "@/lib/exame-sombra";
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import { prisma } from "@/lib/prisma";
+import { idadeEmAnos } from "@/lib/idade";
 
 type Avaliacao = NonNullable<Awaited<ReturnType<typeof getExecucao>>>;
 
@@ -58,11 +60,12 @@ export default async function NovoRetornoPage({
     notFound();
   }
 
-  const [execucaoAnterior, movimentos] = await Promise.all([
+  const [execucaoAnterior, movimentos, paciente] = await Promise.all([
     avaliacao.exame.sombra
       ? getExecucaoAnteriorParaRetorno(id, avaliacao.exame.id)
       : Promise.resolve(null),
     listAllMovimentos(),
+    prisma.paciente.findUnique({ where: { id }, select: { dataNascimento: true } }),
   ]);
 
   const defaultValores = avaliacao.exame.sombra
@@ -70,6 +73,8 @@ export default async function NovoRetornoPage({
     : valoresIniciaisRetorno(avaliacao);
 
   const createRetornoWithIds = createRetorno.bind(null, id, execucaoId);
+  // Retorno novo: `{Idade}` é a idade de hoje — a que fica congelada ao salvar.
+  const idadeHoje = idadeEmAnos(paciente?.dataNascimento);
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,7 +90,7 @@ export default async function NovoRetornoPage({
         exames={[avaliacao.exame]}
         movimentos={movimentos}
         pacienteId={id}
-        paciente={{ sexo: avaliacao.paciente.sexo, idade: avaliacao.paciente.idade }}
+        paciente={{ sexo: avaliacao.paciente.sexo, idade: idadeHoje }}
         fixedExameId={avaliacao.exame.id}
         defaultValores={defaultValores}
         valoresSombra={avaliacao.exame.sombra ? defaultValores : undefined}

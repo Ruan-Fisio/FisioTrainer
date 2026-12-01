@@ -48,14 +48,9 @@ export const navItems: NavItem[] = [
     ],
   },
   {
-    title: "Biblioteca de Movimento",
+    title: "Biblioteca de Goniometria",
+    href: "/biblioteca-goniometria",
     icon: Activity,
-    items: [
-      {
-        title: "Recovery Em Goniometria",
-        href: "/biblioteca-movimento/goniometria",
-      },
-    ],
   },
   { title: "Usuários", href: "/usuarios", icon: Users },
   { title: "Configurações", href: "/configuracoes", icon: Settings },

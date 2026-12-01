@@ -12,7 +12,7 @@ export default async function EditarMovimentoPage({
 
   const movimento = await prisma.movimento.findUnique({
     where: { id },
-    select: { nome: true, grauIdeal: true },
+    select: { nome: true, grauInicial: true, grauIdealMin: true, grauIdealMax: true },
   });
 
   if (!movimento) notFound();

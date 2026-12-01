@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { pacienteSchema } from "@/lib/validations/paciente";
+import { dataSemHoraDeYmd } from "@/lib/format";
 import { PACIENTE_ATIVO, planejarAgendamentosDaExclusao } from "@/lib/paciente-exclusao";
 import { exigirSessao } from "@/lib/sessao";
 
@@ -71,12 +72,9 @@ export type PacienteActionState = {
 };
 
 function parsePacienteForm(formData: FormData) {
-  const idadeRaw = formData.get("idade");
-
   return pacienteSchema.safeParse({
     nome: formData.get("nome"),
     sexo: formData.get("sexo") || undefined,
-    idade: idadeRaw ? String(idadeRaw) : undefined,
     dataNascimento: formData.get("dataNascimento") || undefined,
     cpf: formData.get("cpf") || undefined,
     email: formData.get("email") || undefined,
@@ -108,9 +106,8 @@ export async function createPaciente(
 
   const data = {
     ...parsed.data,
-    idade: parsed.data.idade ?? null,
     dataNascimento: parsed.data.dataNascimento
-      ? new Date(parsed.data.dataNascimento)
+      ? dataSemHoraDeYmd(parsed.data.dataNascimento)
       : null,
     cpf: parsed.data.cpf || null,
     email: parsed.data.email || null,
@@ -167,9 +164,8 @@ export async function updatePaciente(
     where: { id },
     data: {
       ...parsed.data,
-      idade: parsed.data.idade ?? null,
       dataNascimento: parsed.data.dataNascimento
-        ? new Date(parsed.data.dataNascimento)
+        ? dataSemHoraDeYmd(parsed.data.dataNascimento)
         : null,
       cpf: parsed.data.cpf || null,
       email: parsed.data.email || null,

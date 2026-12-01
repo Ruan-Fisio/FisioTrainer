@@ -89,7 +89,7 @@ const TIPO_COLUNA_LABELS: Record<TipoColuna, string> = {
   NUMERO: "Número",
   MULTIPLA_ESCOLHA: "Múltipla escolha",
   SIM_NAO: "Sim/Não",
-  GONIOMETRIA: "Recovery em Goniometria",
+  GONIOMETRIA: "Goniometria",
   CALCULADO: "Calculado (fórmula)",
 };
 

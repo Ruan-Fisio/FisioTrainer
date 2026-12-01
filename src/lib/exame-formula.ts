@@ -194,7 +194,8 @@ function temOpcoesAutomaticas(coluna: {
 
 /**
  * Variáveis do perfil do paciente, referenciáveis em qualquer fórmula/condição
- * como se fossem uma coluna numérica: `{Idade}` (campo Idade do cadastro) e `{Sexo}`
+ * como se fossem uma coluna numérica: `{Idade}` (idade congelada na execução, pela data
+ * de nascimento — ver `src/lib/idade.ts`) e `{Sexo}`
  * (Masculino = 1, Feminino = 0). Uma coluna do exame com o mesmo nome tem
  * precedência (não quebra exames cadastrados antes desta feature).
  */
@@ -202,12 +203,12 @@ export const VARIAVEIS_PACIENTE = ["Idade", "Sexo"] as const;
 
 export type DadosPacienteFormula = {
   sexo?: "MASCULINO" | "FEMININO" | null;
-  /** Idade em anos, do campo `idade` do cadastro do paciente. */
+  /** Idade em anos na execução (`idadeDaExecucao`), nunca a idade de hoje de um exame antigo. */
   idade?: number | null;
 };
 
 /** Valores do perfil do paciente por título normalizado; dado ausente fica de fora
- * (a fórmula mostra "Preencha Idade para calcular"). */
+ * (a fórmula mostra "Preencha a data de nascimento do paciente para calcular"). */
 export function variaveisDoPaciente(dados?: DadosPacienteFormula | null): Map<string, number> {
   const mapa = new Map<string, number>();
   if (!dados) return mapa;
@@ -372,7 +373,17 @@ export function renomearSecaoEmFormula(
   );
 }
 
-function formatarLista(nomes: string[]): string {
+/** Como uma referência faltando aparece em "Preencha ... para calcular" (chave =
+ * `normalizarTitulo`); sem entrada, o próprio nome. */
+export type RotulosFaltando = ReadonlyMap<string, string>;
+
+/** `{Idade}` do perfil vem da data de nascimento: é ela que o usuário precisa preencher. */
+const ROTULOS_PACIENTE: RotulosFaltando = new Map([
+  [normalizarTitulo("Idade"), "a data de nascimento do paciente"],
+]);
+
+function formatarLista(nomesOriginais: string[], rotulos?: RotulosFaltando): string {
+  const nomes = nomesOriginais.map((n) => rotulos?.get(normalizarTitulo(n)) ?? n);
   if (nomes.length === 1) return nomes[0];
   return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
 }
@@ -722,6 +733,7 @@ function validarSintaxeCondicao(formula: string): boolean {
 export function avaliarCondicaoOpcao(
   formula: string,
   valoresPorTitulo: Map<string, number>,
+  rotulos?: RotulosFaltando,
 ): ResultadoCondicao {
   const referencias = extrairReferencias(formula);
   const faltando = referencias.filter((nome) => {
@@ -729,7 +741,7 @@ export function avaliarCondicaoOpcao(
     return valor === undefined || !Number.isFinite(valor);
   });
   if (faltando.length > 0) {
-    return { erro: `Preencha ${formatarLista(faltando)} para calcular` };
+    return { erro: `Preencha ${formatarLista(faltando, rotulos)} para calcular` };
   }
 
   let expressao = canonizarAgregacoes(formula);
@@ -762,6 +774,7 @@ function arredondarUmaCasa(valor: number): number {
 export function avaliarFormula(
   formula: string,
   valoresPorTitulo: Map<string, number>,
+  rotulos?: RotulosFaltando,
 ): ResultadoFormula {
   const referencias = extrairReferencias(formula);
   const faltando = referencias.filter((nome) => {
@@ -769,7 +782,7 @@ export function avaliarFormula(
     return valor === undefined || !Number.isFinite(valor);
   });
   if (faltando.length > 0) {
-    return { erro: `Preencha ${formatarLista(faltando)} para calcular` };
+    return { erro: `Preencha ${formatarLista(faltando, rotulos)} para calcular` };
   }
 
   let expressao = canonizarAgregacoes(formula);
@@ -919,6 +932,9 @@ function calcularEscopo<L extends string | number>(
   const chavesDeColunas = new Set(
     colunas.filter((c) => !c.repetivel).map((c) => normalizarTitulo(c.titulo)),
   );
+  // Coluna do exame chamada "Idade" tem precedência sobre o perfil: aí o que falta
+  // preencher é a coluna, não a data de nascimento.
+  const rotulos = chavesDeColunas.has(normalizarTitulo("Idade")) ? undefined : ROTULOS_PACIENTE;
   const pontuadasAutomaticas = colunas.filter(
     (c) => !c.repetivel && ehPontuada(c) && temOpcoesAutomaticas(c),
   );
@@ -1083,7 +1099,7 @@ function calcularEscopo<L extends string | number>(
     if (coluna.tipo === "CALCULADO") {
       const formula = expandirVariaveis(coluna.formula ?? "", variaveis);
       resolverDependencias([formula], coluna);
-      const resultado = avaliarFormula(formula, valoresPorTitulo);
+      const resultado = avaliarFormula(formula, valoresPorTitulo, rotulos);
       calculados.set(coluna.id, resultado);
       if ("valor" in resultado) {
         valoresPorTitulo.set(normalizarTitulo(coluna.titulo), resultado.valor);
@@ -1104,7 +1120,7 @@ function calcularEscopo<L extends string | number>(
       for (const opcao of coluna.opcoes ?? []) {
         const formula = expandidas.get(opcao);
         if (!formula) continue;
-        const resultado = avaliarCondicaoOpcao(formula, valoresPorTitulo);
+        const resultado = avaliarCondicaoOpcao(formula, valoresPorTitulo, rotulos);
         if ("erro" in resultado) {
           erros[opcao] = resultado.erro;
           continue;

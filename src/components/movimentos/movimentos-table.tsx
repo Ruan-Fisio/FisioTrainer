@@ -10,6 +10,11 @@ import {
 } from "@/components/ui/table";
 import { MovimentoRowActions } from "@/components/movimentos/movimento-row-actions";
 import { PaginationControls } from "@/components/filters/pagination-controls";
+import { formatarGrauIdeal } from "@/lib/goniometria-ideal";
+
+function FaixaIdeal({ min, max }: { min: number | null; max: number }) {
+  return <>{min !== null ? `${min}° – ${max}°` : `${max}°`}</>;
+}
 
 export async function MovimentosTable({
   page,
@@ -48,7 +53,7 @@ export async function MovimentosTable({
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{movimento.nome}</p>
                 <p className="text-sm text-muted-foreground">
-                  Grau ideal: {movimento.grauIdeal}
+                  Grau ideal: {formatarGrauIdeal(movimento)}
                 </p>
               </div>
               <MovimentoRowActions id={movimento.id} nome={movimento.nome} />
@@ -63,7 +68,8 @@ export async function MovimentosTable({
           <TableHeader>
             <TableRow>
               <TableHead>Nome</TableHead>
-              <TableHead>Grau ideal</TableHead>
+              <TableHead className="w-[120px]">Grau inicial</TableHead>
+              <TableHead className="w-[160px]">Grau ideal</TableHead>
               <TableHead className="w-[120px] text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
@@ -73,7 +79,10 @@ export async function MovimentosTable({
                 <TableCell className="font-medium">
                   {movimento.nome}
                 </TableCell>
-                <TableCell>{movimento.grauIdeal}</TableCell>
+                <TableCell className="tabular-nums">{movimento.grauInicial}°</TableCell>
+                <TableCell className="tabular-nums">
+                  <FaixaIdeal min={movimento.grauIdealMin} max={movimento.grauIdealMax} />
+                </TableCell>
                 <TableCell>
                   <MovimentoRowActions
                     id={movimento.id}

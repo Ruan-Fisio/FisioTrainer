@@ -344,6 +344,21 @@ describe("acrescentarValoresCalculados", () => {
     expect(a.valores).toContainEqual({ colunaId: "idade2", linha: 0, valor: "60" });
   });
 
+  it("usa a idade de cada execução quando recebe uma função (idade congelada)", () => {
+    const semValores: { colunaId: string; linha: number; valor: string }[] = [];
+    const execucoes = [
+      { id: "a", idade: 30 as number | null, valores: semValores },
+      { id: "b", idade: 32, valores: semValores },
+      { id: "c", idade: null, valores: semValores },
+    ];
+    const [a, b, c] = acrescentarValoresCalculados(exame, execucoes, (e) => ({
+      idade: e.idade,
+    }));
+    expect(a.valores).toContainEqual({ colunaId: "idade2", linha: 0, valor: "60" });
+    expect(b.valores).toContainEqual({ colunaId: "idade2", linha: 0, valor: "64" });
+    expect(c.valores.find((v) => v.colunaId === "idade2")).toBeUndefined();
+  });
+
   it("deixa sem valor quando falta dado de origem e não altera a entrada", () => {
     const execucoes = [{ id: "a", valores: [{ colunaId: "peso", linha: 0, valor: "80" }] }];
     const [a] = acrescentarValoresCalculados(exame, execucoes);

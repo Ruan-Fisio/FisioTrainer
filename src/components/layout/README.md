@@ -7,7 +7,7 @@ Provides application layout shell components, including the desktop sidebar, mob
 - `[mobile-nav.tsx:MobileNav]`: Client component (`"use client"`) taking no props; renders a mobile-only trigger button and left-side `Sheet` containing the logo and `<NavLinks />`.
 - `[nav-items.ts:NavLeaf]`: Type `{ title: string; href: string }`.
 - `[nav-items.ts:NavItem]`: Union type `({ title: string; icon: LucideIcon } & NavLeaf) | { title: string; icon: LucideIcon; items: NavLeaf[] }`.
-- `[nav-items.ts:navItems]`: Constant `NavItem[]` defining 16 top-level navigation entries (`/dashboard`, `/curadoria`, `/pacientes`, `/planos`, `/contratos`, `/servicos`, `/cobrancas`, `/agenda`, `/exames`, `/evolucoes`, `/treinos`, group `"Biblioteca de Exercícios"`, group `"Biblioteca de Movimento"`, `/usuarios`, `/configuracoes`, `/logs`).
+- `[nav-items.ts:navItems]`: Constant `NavItem[]` defining 16 top-level navigation entries (`/dashboard`, `/curadoria`, `/pacientes`, `/planos`, `/contratos`, `/servicos`, `/cobrancas`, `/agenda`, `/exames`, `/evolucoes`, `/treinos`, group `"Biblioteca de Exercícios"`, `/biblioteca-goniometria` ("Biblioteca de Goniometria"), `/usuarios`, `/configuracoes`, `/logs`).
 - `[nav-links.tsx:NavLinks]`: Client component (`"use client"`) accepting `{ onNavigate?: () => void }`; renders `navItems` as `next/link` links or collapsible `NavGroup` sections.
 - `[number-input-wheel-guard.tsx:NumberInputWheelGuard]`: Client component (`"use client"`) taking no props and returning `null`; installs a document-level wheel listener to blur focused numeric inputs.
 - `[sidebar.tsx:Sidebar]`: Server component taking no props; renders the desktop `<aside>` navigation sidebar with `/logo-sidebar.png` and `<NavLinks />`.

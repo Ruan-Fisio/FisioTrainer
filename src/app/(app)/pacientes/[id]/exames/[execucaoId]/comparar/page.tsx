@@ -118,7 +118,7 @@ export default async function CompararExecucaoPage({
 
   const paciente = comparativo.paciente;
 
-  const dadosPacienteLinhas = montarDadosPaciente(paciente);
+  const dadosPacienteLinhas = montarDadosPaciente(paciente, comparativo.idadeReferencia);
   const historicoLinhas = montarHistoricoClinico(paciente);
   const sessaoLinhas = montarSessao(
     comparativo.exame.nome,

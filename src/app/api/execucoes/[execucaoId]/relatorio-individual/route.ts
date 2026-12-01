@@ -7,11 +7,10 @@ import {
   montarDadosPaciente,
   montarHistoricoClinico,
   montarSessaoIndividual,
-  graficosDaSecao,
 } from "@/lib/relatorio-comparativo";
 import { RelatorioPdfDocument } from "@/lib/pdf/relatorio-documento";
 import { carregarAnexosRelatorio } from "@/lib/pdf/imagens-relatorio";
-import { formatarDataHora as formatarData } from "@/lib/format";
+import { formatarData as formatarDia, formatarDataHora as formatarData } from "@/lib/format";
 
 /** PDF de uma única execução de exame (impressão individual). */
 export async function GET(
@@ -53,7 +52,7 @@ export async function GET(
         ? { nome: profissional.name, cref: profissional.cref, crefito: profissional.crefito }
         : null,
       historicoClinico: relatorio.paciente.historicoClinico,
-      dadosPaciente: montarDadosPaciente(relatorio.paciente),
+      dadosPaciente: montarDadosPaciente(relatorio.paciente, relatorio.idadePaciente),
       historico: montarHistoricoClinico(relatorio.paciente),
       sessao: montarSessaoIndividual(
         relatorio.exame.nome,
@@ -61,7 +60,12 @@ export async function GET(
         formatarData(relatorio.data),
       ),
       secoes: relatorio.secoes,
-      graficos: relatorio.secoes.flatMap((secao) => graficosDaSecao(secao)),
+      ordemSecoes: relatorio.exameEstrutura.secoes,
+      series: [
+        relatorio.tipo === "RETORNO"
+          ? { rotulo: `Retorno — ${formatarDia(relatorio.data)}`, tipo: "retorno" }
+          : { rotulo: `Avaliação — ${formatarDia(relatorio.data)}`, tipo: "avaliacao" },
+      ],
       temLinhaComIdeal: relatorio.secoes.some((secao) =>
         secao.linhas.some((linha) => linha.valorIdeal !== null),
       ),

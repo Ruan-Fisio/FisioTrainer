@@ -8,13 +8,15 @@ import {
   Image,
   StyleSheet,
 } from "@react-pdf/renderer";
-import type {
-  Classificacao,
-  GraficoSecao,
-  LinhaInfo,
-  SecaoComparativo,
+import {
+  formatarNumeroGrafico,
+  graficosDaSecao,
+  type Classificacao,
+  type GraficoSecao,
+  type LinhaInfo,
+  type SecaoComparativo,
 } from "@/lib/relatorio-comparativo";
-import { encaixarNaCaixa } from "@/lib/relatorio-imagens";
+import { encaixarNaCaixa, montarBlocosRelatorio } from "@/lib/relatorio-imagens";
 import type { AnexosRelatorio, ImagemRelatorio } from "@/lib/pdf/imagens-relatorio";
 import { AnotacoesPdf } from "@/lib/pdf/anotacoes-pdf";
 
@@ -327,143 +329,147 @@ function SecaoTabela({
   );
 }
 
-const CHART_ALTURA_PLOT = 80;
-const CHART_LARGURA_BARRA = 16;
-const CHART_ITEM_LARGURA = 90;
+/** Azul = avaliação, laranja = retorno (reavaliação), em todo o relatório. */
+const CORES_SERIE = {
+  avaliacao: { barra: CORES.primary, texto: CORES.primary },
+  retorno: { barra: CORES.accent, texto: "#b06f06" },
+} as const;
+
+export type SerieGrafico = {
+  /** Ex.: "Avaliação — 25/11/2026". */
+  rotulo: string;
+  tipo: keyof typeof CORES_SERIE;
+};
+
+/** Quanto da faixa a maior barra ocupa (o resto fica para o valor escrito). */
+const BARRA_MAX_PCT = 80;
+/** Itens por gráfico antes de quebrar em "parte N de M" (barras deitadas). */
+const ITENS_POR_GRAFICO = 12;
 
 /**
- * Barras montadas com flexbox (View) em vez de SVG: um viewBox com largura
- * fixa e `preserveAspectRatio` acaba renderizando o desenho em escala 1:1
- * encostado à esquerda, enquanto a faixa de rótulos ocupa 100% da largura —
- * as duas linhas deixam de se alinhar. Com flex, cada coluna de barras e seu
- * rótulo dividem a largura pelo mesmo `flex: 1`.
+ * Barras horizontais (deitadas) com flexbox: cada item é uma linha com o
+ * rótulo à esquerda e uma barra por série (avaliação, retorno) à direita,
+ * com o valor escrito na ponta. Gráficos empilhados um abaixo do outro, logo
+ * abaixo da tabela da seção. Flex em vez de SVG: um viewBox fixo não acompanha
+ * a largura da página.
  */
-function GraficoBarras({ grafico }: { grafico: GraficoSecao }) {
+function GraficoBarras({
+  grafico,
+  series,
+  mostrarTitulo,
+}: {
+  grafico: GraficoSecao;
+  series: SerieGrafico[];
+  mostrarTitulo: boolean;
+}) {
   const maiorValor = Math.max(
     1,
     ...grafico.itens.flatMap((item) => [
-      item.avaliacao ?? 0,
-      item.retorno ?? 0,
+      Math.abs(item.avaliacao ?? 0),
+      Math.abs(item.retorno ?? 0),
     ]),
   );
-
-  function alturaBarra(valor: number) {
-    return Math.max((Math.abs(valor) / maiorValor) * CHART_ALTURA_PLOT, 1);
-  }
 
   return (
     <View
       style={{
-        width: "100%",
         borderWidth: 1,
+        borderTopWidth: 0,
         borderColor: CORES.borda,
-        padding: 8,
-        marginBottom: 10,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
       }}
       wrap={false}
     >
-      <Text
-        style={{
-          fontSize: 9,
-          fontWeight: 700,
-          color: CORES.primary,
-          marginBottom: 6,
-        }}
-      >
-        {grafico.titulo}
-      </Text>
-
       <View
         style={{
           flexDirection: "row",
-          alignItems: "flex-end",
-          justifyContent: "center",
-          height: CHART_ALTURA_PLOT + 14,
-          borderBottomWidth: 1,
-          borderBottomColor: CORES.borda,
+          justifyContent: mostrarTitulo ? "space-between" : "flex-end",
+          alignItems: "center",
+          marginBottom: 6,
         }}
       >
-        {grafico.itens.map((item) => (
-          <View
-            key={item.chave}
-            style={{
-              flexBasis: CHART_ITEM_LARGURA,
-              flexGrow: 0,
-              flexShrink: 1,
-              flexDirection: "row",
-              alignItems: "flex-end",
-              justifyContent: "center",
-            }}
-          >
-            {item.avaliacao !== null && (
-              <View style={{ alignItems: "center", marginHorizontal: 2 }}>
-                <Text
-                  style={{
-                    fontSize: 6.5,
-                    fontWeight: 700,
-                    color: CORES.primary,
-                    marginBottom: 2,
-                  }}
-                >
-                  {`${Math.round(item.avaliacao)}${grafico.sufixo}`}
-                </Text>
-                <View
-                  style={{
-                    width: CHART_LARGURA_BARRA,
-                    height: alturaBarra(item.avaliacao),
-                    backgroundColor: CORES.primary,
-                    borderTopLeftRadius: 2,
-                    borderTopRightRadius: 2,
-                  }}
-                />
-              </View>
-            )}
-            {item.retorno !== null && (
-              <View style={{ alignItems: "center", marginHorizontal: 2 }}>
-                <Text
-                  style={{
-                    fontSize: 6.5,
-                    fontWeight: 700,
-                    color: "#b06f06",
-                    marginBottom: 2,
-                  }}
-                >
-                  {`${Math.round(item.retorno)}${grafico.sufixo}`}
-                </Text>
-                <View
-                  style={{
-                    width: CHART_LARGURA_BARRA,
-                    height: alturaBarra(item.retorno),
-                    backgroundColor: CORES.accent,
-                    borderTopLeftRadius: 2,
-                    borderTopRightRadius: 2,
-                  }}
-                />
-              </View>
-            )}
-          </View>
-        ))}
+        {mostrarTitulo && (
+          <Text style={{ fontSize: 8, fontWeight: 700, color: CORES.primary }}>
+            {grafico.titulo}
+          </Text>
+        )}
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          {series.map((serie) => (
+            <View key={serie.rotulo} style={styles.legendaItem}>
+              <View
+                style={[
+                  styles.legendaSwatch,
+                  { backgroundColor: CORES_SERIE[serie.tipo].barra },
+                ]}
+              />
+              <Text style={{ fontSize: 7, color: CORES.mutedTexto }}>
+                {serie.rotulo}
+              </Text>
+            </View>
+          ))}
+        </View>
       </View>
 
-      <View style={{ flexDirection: "row", justifyContent: "center" }}>
-        {grafico.itens.map((item) => (
+      {grafico.itens.map((item) => (
+        <View
+          key={item.chave}
+          style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}
+          wrap={false}
+        >
           <Text
-            key={item.chave}
             style={{
-              flexBasis: CHART_ITEM_LARGURA,
-              flexGrow: 0,
-              flexShrink: 1,
-              fontSize: 6,
-              color: CORES.mutedTexto,
-              textAlign: "center",
-              marginTop: 4,
-              paddingHorizontal: 2,
+              width: "30%",
+              paddingRight: 6,
+              fontSize: 7,
+              color: CORES.texto,
+              textAlign: "right",
             }}
           >
             {item.rotulo}
           </Text>
-        ))}
-      </View>
+          <View
+            style={{
+              width: "70%",
+              borderLeftWidth: 1,
+              borderLeftColor: CORES.mutedTexto,
+              paddingVertical: 1,
+            }}
+          >
+            {[item.avaliacao, item.retorno].map((valor, i) => {
+              const serie = series[i];
+              if (!serie || valor === null) return null;
+              const cores = CORES_SERIE[serie.tipo];
+              return (
+                <View
+                  key={serie.tipo}
+                  style={{ flexDirection: "row", alignItems: "center", marginVertical: 1 }}
+                >
+                  <View
+                    style={{
+                      width: `${Math.max((Math.abs(valor) / maiorValor) * BARRA_MAX_PCT, 0.5)}%`,
+                      height: 7,
+                      backgroundColor: cores.barra,
+                      borderTopRightRadius: 2,
+                      borderBottomRightRadius: 2,
+                    }}
+                  />
+                  <Text
+                    style={{
+                      marginLeft: 3,
+                      fontSize: 6.5,
+                      fontWeight: 700,
+                      color: cores.texto,
+                    }}
+                  >
+                    {`${formatarNumeroGrafico(valor)}${grafico.sufixo}`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -481,14 +487,20 @@ export type RelatorioPdfProps = {
   historico: LinhaInfo[];
   sessao: LinhaInfo[];
   secoes: SecaoComparativo[];
-  graficos: GraficoSecao[];
+  /**
+   * Séries dos gráficos, na ordem dos valores (avaliação, retorno), com a
+   * data no rótulo. No individual há uma só — laranja se a execução é Retorno.
+   */
+  series: SerieGrafico[];
+  /** Seções do exame na ordem, para intercalar seções que só têm imagens. */
+  ordemSecoes?: { id: string; nome: string }[];
   temLinhaComIdeal: boolean;
   geradoEm: string;
   profissional?: ProfissionalInfo;
   historicoClinico?: string | null;
   /** "individual": uma execução só, sem colunas de retorno/progresso. */
   modo?: ModoRelatorio;
-  /** Imagens (com anotações) e demais anexos, no fim do relatório. */
+  /** Imagens (com anotações) vão na seção delas; os demais anexos no fim. */
   anexos?: AnexosRelatorio;
 };
 
@@ -528,7 +540,7 @@ function ImagemAnexo({ imagem }: { imagem: ImagemRelatorio }) {
           textAlign: "center",
         }}
       >
-        {imagem.legenda}
+        {imagem.legendaNaSecao}
       </Text>
       <Text style={{ fontSize: 7, color: CORES.mutedTexto, textAlign: "center" }}>
         {imagem.nomeOriginal}
@@ -537,42 +549,37 @@ function ImagemAnexo({ imagem }: { imagem: ImagemRelatorio }) {
   );
 }
 
-function SecaoAnexos({ anexos }: { anexos: AnexosRelatorio }) {
-  if (anexos.imagens.length === 0 && anexos.outros.length === 0) return null;
+function GradeImagens({ imagens }: { imagens: ImagemRelatorio[] }) {
+  if (imagens.length === 0) return null;
   return (
-    <View style={{ marginTop: 16 }}>
-      {anexos.imagens.length > 0 && (
-        <>
-          <Text style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-            Imagens
+    <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 6 }}>
+      {imagens.map((imagem, i) => (
+        <ImagemAnexo key={i} imagem={imagem} />
+      ))}
+    </View>
+  );
+}
+
+function OutrosAnexos({ outros }: { outros: AnexosRelatorio["outros"] }) {
+  if (outros.length === 0) return null;
+  return (
+    <View style={styles.card} wrap={false}>
+      <Text style={styles.cardTitulo}>Outros anexos</Text>
+      {outros.map((anexo, i) => (
+        <View
+          key={i}
+          style={[
+            styles.linha,
+            i === outros.length - 1 ? { borderBottomWidth: 0 } : {},
+          ]}
+        >
+          <Text style={styles.linhaLabel}>{anexo.legenda}</Text>
+          <Text style={styles.linhaValor}>
+            {anexo.nomeOriginal}
+            {anexo.falhou ? " (não foi possível incluir a imagem)" : ""}
           </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-            {anexos.imagens.map((imagem, i) => (
-              <ImagemAnexo key={i} imagem={imagem} />
-            ))}
-          </View>
-        </>
-      )}
-      {anexos.outros.length > 0 && (
-        <View style={styles.card} wrap={false}>
-          <Text style={styles.cardTitulo}>Outros anexos</Text>
-          {anexos.outros.map((anexo, i) => (
-            <View
-              key={i}
-              style={[
-                styles.linha,
-                i === anexos.outros.length - 1 ? { borderBottomWidth: 0 } : {},
-              ]}
-            >
-              <Text style={styles.linhaLabel}>{anexo.legenda}</Text>
-              <Text style={styles.linhaValor}>
-                {anexo.nomeOriginal}
-                {anexo.falhou ? " (não foi possível incluir a imagem)" : ""}
-              </Text>
-            </View>
-          ))}
         </View>
-      )}
+      ))}
     </View>
   );
 }
@@ -611,7 +618,8 @@ export function RelatorioPdfDocument({
   historico,
   sessao,
   secoes,
-  graficos,
+  series,
+  ordemSecoes,
   temLinhaComIdeal,
   geradoEm,
   profissional,
@@ -621,6 +629,11 @@ export function RelatorioPdfDocument({
 }: RelatorioPdfProps) {
   const temAnexos =
     !!anexos && (anexos.imagens.length > 0 || anexos.outros.length > 0);
+  const blocos = montarBlocosRelatorio(
+    ordemSecoes ?? [],
+    secoes,
+    anexos?.imagens ?? [],
+  );
 
   const logoBuffer = fs.readFileSync(
     path.join(process.cwd(), "public", "logo.png"),
@@ -655,19 +668,13 @@ export function RelatorioPdfDocument({
         <InfoCard titulo="Histórico clínico" linhas={historico} />
         <InfoCard titulo="Sessão" linhas={sessao} />
 
-        {secoes.length === 0 && (
+        {blocos.length === 0 && (
           <Text style={{ marginTop: 14, color: CORES.mutedTexto }}>
             {modo === "individual"
               ? "Nenhum valor preenchido neste exame."
               : "Nenhum valor preenchido em comum entre a avaliação e o retorno selecionado."}
           </Text>
         )}
-
-        <View style={{ marginTop: 4 }}>
-          {secoes.map((secao) => (
-            <SecaoTabela key={secao.id} secao={secao} modo={modo} />
-          ))}
-        </View>
 
         {temLinhaComIdeal && (
           <View style={styles.legenda}>
@@ -701,23 +708,43 @@ export function RelatorioPdfDocument({
           </View>
         )}
 
-        {graficos.length > 0 && (
-          <View style={{ marginTop: 16 }}>
-            <View wrap={false}>
-              <Text style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-                {modo === "individual"
-                  ? "Gráficos Consolidados"
-                  : "Gráficos Consolidados — Avaliação x Retorno"}
-              </Text>
-              <GraficoBarras grafico={graficos[0]} />
+        {/* Cada seção: tabela → gráfico(s) → imagens, sem repetir nada no fim. */}
+        {blocos.map((bloco) => {
+          const graficos = bloco.secao
+            ? graficosDaSecao(bloco.secao, ITENS_POR_GRAFICO)
+            : [];
+          return (
+            <View key={bloco.secaoId ?? "outras"} style={{ marginTop: 4 }}>
+              {bloco.secao ? (
+                <>
+                  <SecaoTabela secao={bloco.secao} modo={modo} />
+                  {graficos.map((grafico) => (
+                    <GraficoBarras
+                      key={grafico.titulo}
+                      grafico={grafico}
+                      series={series}
+                      mostrarTitulo={graficos.length > 1}
+                    />
+                  ))}
+                  <GradeImagens imagens={bloco.imagens} />
+                </>
+              ) : (
+                <>
+                  {/* Título preso à 1ª linha de imagens: nunca fica sozinho no pé da página. */}
+                  <View wrap={false}>
+                    <View style={styles.card}>
+                      <Text style={styles.cardTitulo}>{bloco.nome}</Text>
+                    </View>
+                    <GradeImagens imagens={bloco.imagens.slice(0, 2)} />
+                  </View>
+                  <GradeImagens imagens={bloco.imagens.slice(2)} />
+                </>
+              )}
             </View>
-            {graficos.slice(1).map((grafico) => (
-              <GraficoBarras key={grafico.titulo} grafico={grafico} />
-            ))}
-          </View>
-        )}
+          );
+        })}
 
-        {anexos && <SecaoAnexos anexos={anexos} />}
+        {anexos && <OutrosAnexos outros={anexos.outros} />}
 
         <Carimbo profissional={profissional ?? null} noFluxo={temAnexos} />
 
