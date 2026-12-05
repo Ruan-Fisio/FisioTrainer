@@ -5,9 +5,15 @@ import {
   getExecucaoAnteriorParaRetorno,
 } from "@/actions/exame-execucoes";
 import { listAllMovimentos } from "@/actions/movimentos";
+import { listAllTestesEspeciais } from "@/actions/testes-especiais";
 import { ExameExecucaoForm } from "@/components/exame-execucoes/exame-execucao-form";
 import { montarValoresSombra } from "@/lib/exame-sombra";
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import {
+  parseTestesEspeciaisValor,
+  serializarTestesEspeciais,
+  testesParaRetorno,
+} from "@/lib/teste-especial-valor";
 import { prisma } from "@/lib/prisma";
 import { idadeEmAnos } from "@/lib/idade";
 
@@ -16,7 +22,8 @@ type Avaliacao = NonNullable<Awaited<ReturnType<typeof getExecucao>>>;
 /**
  * Traz os movimentos selecionados na avaliação para os campos de Goniometria,
  * já com o grau alcançado em branco — evita ter que reselecionar o mesmo
- * conjunto de movimentos ao lançar o retorno.
+ * conjunto de movimentos ao lançar o retorno. Idem para Testes Especiais: mesmos
+ * testes e lados, resultados em branco.
  */
 function valoresIniciaisRetorno(avaliacao: Avaliacao) {
   const tipoPorColuna = new Map<string, string>();
@@ -29,8 +36,15 @@ function valoresIniciaisRetorno(avaliacao: Avaliacao) {
   }
 
   return avaliacao.valores
-    .filter((v) => tipoPorColuna.get(v.colunaId) === "GONIOMETRIA")
+    .filter((v) => {
+      const tipo = tipoPorColuna.get(v.colunaId);
+      return tipo === "GONIOMETRIA" || tipo === "TESTE_ESPECIAL";
+    })
     .map((v) => {
+      if (tipoPorColuna.get(v.colunaId) === "TESTE_ESPECIAL") {
+        const testes = testesParaRetorno(parseTestesEspeciaisValor(v.valor));
+        return { colunaId: v.colunaId, linha: v.linha, valor: serializarTestesEspeciais(testes) };
+      }
       const entries = parseGoniometriaValor(v.valor).map((entry) => ({
         nome: entry.nome,
         lado: entry.lado,
@@ -38,7 +52,7 @@ function valoresIniciaisRetorno(avaliacao: Avaliacao) {
       }));
       return { colunaId: v.colunaId, linha: v.linha, valor: JSON.stringify(entries) };
     })
-    .filter((v) => v.valor !== "[]");
+    .filter((v) => v.valor !== "" && v.valor !== "[]");
 }
 
 function colunasDoExame(avaliacao: Avaliacao) {
@@ -60,11 +74,12 @@ export default async function NovoRetornoPage({
     notFound();
   }
 
-  const [execucaoAnterior, movimentos, paciente] = await Promise.all([
+  const [execucaoAnterior, movimentos, testesEspeciais, paciente] = await Promise.all([
     avaliacao.exame.sombra
       ? getExecucaoAnteriorParaRetorno(id, avaliacao.exame.id)
       : Promise.resolve(null),
     listAllMovimentos(),
+    listAllTestesEspeciais(),
     prisma.paciente.findUnique({ where: { id }, select: { dataNascimento: true } }),
   ]);
 
@@ -89,6 +104,7 @@ export default async function NovoRetornoPage({
         action={createRetornoWithIds}
         exames={[avaliacao.exame]}
         movimentos={movimentos}
+        testesEspeciais={testesEspeciais}
         pacienteId={id}
         paciente={{ sexo: avaliacao.paciente.sexo, idade: idadeHoje }}
         fixedExameId={avaliacao.exame.id}

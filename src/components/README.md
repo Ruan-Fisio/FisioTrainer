@@ -30,6 +30,8 @@ Shared React UI layer for FisioTrainer, containing the top-level collapsible sec
 - [layout](./layout/README.md) — Desktop sidebar, mobile sheet nav, static route registry (`navItems`), route-aware `NavLinks`, `UserMenu` with sign-out, and `NumberInputWheelGuard`.
 - [logs](./logs/README.md) — Paginated audit log server table (`LogsTable`) and JSON detail dialog (`LogDetalhesDialog`).
 - [movimentos](./movimentos/README.md) — Goniometry movement CRUD form, row actions, paginated table, and CSV import dialog.
+- [regioes](./regioes/README.md) — Shared body-region select, listing filter, and exam pre-filter chips (Goniometria and Testes Especiais).
+- [testes-especiais](./testes-especiais/README.md) — Special tests CRUD form, table, video/procedure modal, EVA pain scale, and manual catalog import.
 - [pacientes](./pacientes/README.md) — Patient tables (active/deleted), create/edit form, URL tabs, assisted/service scheduling wizards, recurring schedule editor, attachments, sharing dialog, clinical documents tab, and SVG exam image annotation/comparison dialogs.
 - [plano-atribuicoes](./plano-atribuicoes/README.md) — Patient plan assignment form, recurring schedule section, receipt/cancel actions, and active/historical assignment list.
 - [planos](./planos/README.md) — Plan catalog form, usage-guarded row actions, table, catalog/renewals tabs, renewable list, and renewal confirmation dialog.

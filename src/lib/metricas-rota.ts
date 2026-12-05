@@ -17,6 +17,7 @@ const TOPOS_CLINICA = new Set([
   "agenda",
   "biblioteca",
   "biblioteca-goniometria",
+  "biblioteca-testes-especiais",
   "cobrancas",
   "configuracoes",
   "contratos",

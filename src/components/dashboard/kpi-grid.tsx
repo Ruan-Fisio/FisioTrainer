@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { KpiAncora } from "@/components/dashboard/kpi-ancora";
 
 export type Kpi = {
   label: string;
@@ -9,6 +10,8 @@ export type Kpi = {
   icon: LucideIcon;
   /** Destaca o valor (ex. vermelho para "Em atraso"). */
   tone?: "default" | "danger";
+  /** Âncora na mesma página (`#id`): o card vira link e rola até ela. */
+  href?: `#${string}`;
 };
 
 export function KpiGrid({
@@ -25,8 +28,9 @@ export function KpiGrid({
         className,
       )}
     >
-      {kpis.map((kpi) => (
-        <Card key={kpi.label}>
+      {kpis.map((kpi) => {
+        const card = (
+        <Card key={kpi.label} className={kpi.href ? "h-full" : undefined}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               {kpi.label}
@@ -54,7 +58,19 @@ export function KpiGrid({
             )}
           </CardContent>
         </Card>
-      ))}
+        );
+        return kpi.href ? (
+          <KpiAncora
+            key={kpi.label}
+            href={kpi.href}
+            label={`${kpi.label}: ${kpi.value}. Ver detalhes`}
+          >
+            {card}
+          </KpiAncora>
+        ) : (
+          card
+        );
+      })}
     </div>
   );
 }

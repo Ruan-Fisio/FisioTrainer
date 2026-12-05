@@ -15,6 +15,7 @@ UI components for running, viewing, editing, comparing, and reporting clinical e
 - `[execucao-detalhe.tsx:ValorCalculado]` — Component (`{ resultado: ResultadoFormula | undefined }`) displaying formatted formula results, errors, or `"—"`.
 - `[execucao-detalhe.tsx:ValorColuna]` — Component (`{ tipo, multiplaSelecao, valor, coresOpcoes? }`) formatting stored column values by field type and option colors.
 - `[execucao-detalhe.tsx:ExecucaoValores]` — Component (`{ execucao: Execucao; imagens?: ImagemExame[] }`) rendering execution sections, repeatable rows, computed formulas, and per-cell attachments.
+- `[teste-especial-field.tsx:TesteEspecialField]` — Client Component (`{ options: TesteEspecialVisao[]; value: TesteEspecialEntry[]; onChange; comLado?: boolean }`) for `TESTE_ESPECIAL` columns: region-filtered picker, one card per test with side select (`comLado`), "Ver teste" modal (only if the test still exists in the library) and `TesteEspecialResultadoCampos`. Ids via `useId` (the form renders each section twice, mobile + desktop).
 - `[goniometria-field.tsx:MovimentoOption]` — Type `{ id: string; nome: string; grauIdeal: string }`.
 - `[goniometria-field.tsx:MovimentoGrauEntry]` — Re-exported type from `@/lib/goniometria`.
 - `[goniometria-field.tsx:GoniometriaField]` — Client Component (`{ options: MovimentoOption[]; value: MovimentoGrauEntry[]; onChange: (entries: MovimentoGrauEntry[]) => void; comLado?: boolean }`) for selecting movements, achieved degrees, and optional laterality.

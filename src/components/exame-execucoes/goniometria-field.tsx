@@ -18,11 +18,15 @@ import {
   CommandList,
 } from "@/components/ui/command";
 
+import { RegiaoChips } from "@/components/regioes/regiao-chips";
 import type { MovimentoGrauEntry } from "@/lib/goniometria";
+import { filtrarPorRegiao, regiaoOuSem, regioesPresentes } from "@/lib/regioes-corpo";
 
 export type MovimentoOption = {
   id: string;
   nome: string;
+  /** Região do corpo (pré-filtro); null em movimento antigo não classificado. */
+  regiao: string | null;
   grauIdeal: string;
 };
 
@@ -42,7 +46,16 @@ export function GoniometriaField({
   comLado?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Pré-filtro por região: fica escolhido entre uma adição e outra (normalmente se
+  // mede vários movimentos da mesma articulação em sequência).
+  const [regiao, setRegiao] = useState<string | null>(null);
   const selecionados = new Set(value.map((entry) => entry.nome));
+  const regioes = regioesPresentes(options);
+  const visiveis = filtrarPorRegiao(options, regiao);
+  const grupos = regioesPresentes(visiveis).map((r) => ({
+    regiao: r,
+    opcoes: visiveis.filter((o) => regiaoOuSem(o.regiao) === r),
+  }));
 
   function addMovimento(nome: string) {
     if (!comLado && selecionados.has(nome)) return;
@@ -77,26 +90,39 @@ export function GoniometriaField({
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-full min-w-72 p-0" align="start">
-          <Command>
+        {/* Altura limitada à área visível (tablet em paisagem tem ~800px) e acima da
+            barra fixa de Salvar; a lista rola dentro do popover. */}
+        <PopoverContent
+          className="flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) min-w-72 flex-col p-0"
+          align="start"
+          collisionPadding={{ bottom: 80, top: 8 }}
+        >
+          {regioes.length > 1 && (
+            <div className="border-b p-2">
+              <RegiaoChips regioes={regioes} selecionada={regiao} onChange={setRegiao} />
+            </div>
+          )}
+          <Command className="min-h-0 flex-1">
             <CommandInput placeholder="Buscar movimento..." />
-            <CommandList>
+            <CommandList className="min-h-0 flex-1">
               <CommandEmpty>Nenhum movimento encontrado.</CommandEmpty>
-              <CommandGroup>
-                {options.map((option) => (
-                  <CommandItem
-                    key={option.id}
-                    value={option.nome}
-                    data-checked={!comLado && selecionados.has(option.nome)}
-                    onSelect={() => addMovimento(option.nome)}
-                  >
-                    <span className="flex-1 truncate">{option.nome}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {option.grauIdeal}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+              {grupos.map((grupo) => (
+                <CommandGroup key={grupo.regiao} heading={grupo.regiao}>
+                  {grupo.opcoes.map((option) => (
+                    <CommandItem
+                      key={option.id}
+                      value={option.nome}
+                      data-checked={!comLado && selecionados.has(option.nome)}
+                      onSelect={() => addMovimento(option.nome)}
+                    >
+                      <span className="flex-1 truncate">{option.nome}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {option.grauIdeal}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
             </CommandList>
           </Command>
         </PopoverContent>

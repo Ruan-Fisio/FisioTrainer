@@ -84,6 +84,7 @@ export function AnaliseFinanceira({ analise, atrasadas, comparativo }: Props) {
       hint: `${atrasadas.length} cobrança${atrasadas.length === 1 ? "" : "s"}`,
       icon: AlertTriangle,
       tone: "danger",
+      href: "#cobrancas-em-atraso",
     },
     {
       label: "Ticket médio",
@@ -568,7 +569,7 @@ function CobrancasAtrasoCard({
   atrasadas: CobrancaAtrasada[];
 }) {
   return (
-    <Card>
+    <Card id="cobrancas-em-atraso" className="scroll-mt-20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <AlertTriangle className="size-4 text-destructive" />
@@ -584,7 +585,7 @@ function CobrancasAtrasoCard({
           atrasadas.map((cobranca) => (
             <Link
               key={cobranca.id}
-              href={`/pacientes/${cobranca.pacienteId}`}
+              href={`/pacientes/${cobranca.pacienteId}?tab=financeiro&cobranca=${cobranca.id}`}
               className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-primary/5"
             >
               <div className="flex flex-col">

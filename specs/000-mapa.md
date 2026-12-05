@@ -6,6 +6,7 @@ Base para specs futuras. Só o que já existe.
 | Usuários / modalidades | `(app)/usuarios`, `(app)/configuracoes` | `docs/auth.md`, `docs/agenda-salas-servicos.md` |
 | Biblioteca de exercícios | `(app)/biblioteca` (categorias, exercicios), `compartilhado/exercicios` | `docs/biblioteca.md` |
 | Biblioteca de Goniometria | `(app)/biblioteca-goniometria` | `docs/biblioteca-goniometria.md` |
+| Biblioteca de Testes Especiais | `(app)/biblioteca-testes-especiais` | `docs/biblioteca-testes-especiais.md` |
 | Exames | `(app)/exames`, `pacientes/[id]/exames` | `docs/exames.md` |
 | Pacientes | `(app)/pacientes`, `pacientes/[id]` (editar, evolucoes, treinos) | `docs/ops.md` (exclusão lógica) |
 | Treinos / evoluções | `(app)/treinos`, `(app)/evolucoes`, `api/evolucoes`, `api/execucoes`, `compartilhado/treinos` | `docs/treinos-evolucoes.md` |

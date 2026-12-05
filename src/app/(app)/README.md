@@ -13,6 +13,7 @@ Next.js App Router route group `(app)` providing the shared authenticated clinic
 - [agenda](./agenda/README.md) — Clinic schedule route supporting month/week/day calendar and paginated table views with URL filters and recurring grid materialization.
 - [biblioteca](./biblioteca/README.md) — Intermediate blueprint grouping exercise categories (`./biblioteca/categorias/README.md`) and exercise library (`./biblioteca/exercicios/README.md`).
 - [biblioteca-goniometria](./biblioteca-goniometria/README.md) — Biblioteca de Goniometria: goniometry movement management (search, pagination, CSV import, create, edit).
+- [biblioteca-testes-especiais](./biblioteca-testes-especiais/README.md) — Biblioteca de Testes Especiais: special orthopedic/neurological tests (search, region filter, video modal, manual catalog import, create, edit).
 - [cobrancas](./cobrancas/README.md) — Global pending billing charges view with Pix CPF/CNPJ lookup.
 - [configuracoes](./configuracoes/README.md) — Four-tab clinic configuration page (attendance slots, rooms, operating days/holidays, financial fees).
 - [contratos](./contratos/README.md) — Assigned contracts list and contract template editor tabs.

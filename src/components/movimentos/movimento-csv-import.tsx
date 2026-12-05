@@ -70,7 +70,8 @@ export function MovimentoCsvImport() {
             Colunas (com cabeçalho, separadas por vírgula ou ponto e vírgula):{" "}
             <strong>Nome</strong>, <strong>Inicial</strong>,{" "}
             <strong>Mínimo</strong> e <strong>Máximo</strong> — inicial e
-            mínimo são opcionais. Também aceita o formato antigo{" "}
+            mínimo são opcionais. Coluna <strong>Região</strong> opcional (sem
+            ela, a região é deduzida do nome, ex.: “Ombro Flexão” → Ombro). Também aceita o formato antigo{" "}
             <strong>Nome</strong> + <strong>Grau</strong> (ex.: “0-30 a 45”).
             Movimentos com nome já existente terão o grau ideal atualizado.
           </DialogDescription>

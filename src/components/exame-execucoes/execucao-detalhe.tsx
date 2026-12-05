@@ -3,6 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { getExecucao } from "@/actions/exame-execucoes";
 import type { ImagemExame } from "@/actions/exame-imagens";
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import {
+  parseTestesEspeciaisValor,
+  resumoResultadoTeste,
+} from "@/lib/teste-especial-valor";
 import { ehImagem } from "@/lib/storage-keys";
 import { parseSelecionadas } from "@/lib/multipla-escolha";
 import { parsePontuacoes } from "@/lib/pontuacao-opcao";
@@ -101,6 +105,37 @@ export function ValorColuna({
             {entry.grauAlcancado ? `: ${entry.grauAlcancado}` : ""}
           </li>
         ))}
+      </ul>
+    );
+  }
+
+  if (tipo === "TESTE_ESPECIAL") {
+    const entries = parseTestesEspeciaisValor(valor);
+    if (entries.length === 0) return <p className="text-sm">—</p>;
+    return (
+      <ul className="flex flex-col gap-1 text-sm">
+        {entries.map((entry, index) => {
+          const resumo = resumoResultadoTeste(entry);
+          const resultado = entry.resultado.resultado;
+          return (
+            <li key={`${entry.nome}-${entry.lado ?? ""}-${index}`}>
+              <span className="font-medium">
+                {entry.nome}
+                {entry.lado ? ` (${entry.lado})` : ""}
+              </span>
+              {resumo && (
+                <span
+                  className={cn(
+                    "block text-muted-foreground",
+                    resultado === "Positivo" && "text-destructive",
+                  )}
+                >
+                  {resumo}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     );
   }

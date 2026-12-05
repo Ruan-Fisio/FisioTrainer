@@ -14,6 +14,7 @@ import {
   StyleSheet,
 } from "@react-pdf/renderer";
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import { parseTestesEspeciaisValor, textoTesteEspecial } from "@/lib/teste-especial-valor";
 import { parseSelecionadas } from "@/lib/multipla-escolha";
 import {
   resumirSerie,
@@ -102,6 +103,12 @@ function valorTextoPdf(
           `${entry.nome}${entry.lado ? ` (${entry.lado})` : ""}${entry.grauAlcancado ? `: ${entry.grauAlcancado}` : ""}`,
       )
       .join("; ");
+  }
+
+  if (tipo === "TESTE_ESPECIAL") {
+    const entries = parseTestesEspeciaisValor(valor);
+    if (entries.length === 0) return "—";
+    return entries.map(textoTesteEspecial).join("; ");
   }
 
   if (tipo === "MULTIPLA_ESCOLHA" && multiplaSelecao) {

@@ -8,7 +8,7 @@ Next.js App Router server page (`/pacientes/[id]/exames/[execucaoId]/retorno`) f
 
 ## Invariants
 - `[page.tsx:NovoRetornoPage]` Calls `notFound()` when `!avaliacao || avaliacao.pacienteId !== id || avaliacao.tipo !== "AVALIACAO"`, enforcing existence, patient ownership, and base execution type `AVALIACAO`.
-- `[page.tsx:valoresIniciaisRetorno]` For non-sombra exams (`!avaliacao.exame.sombra`), pre-populates `defaultValores` only from `avaliacao.valores` whose column `tipo === "GONIOMETRIA"`, resets each parsed entry's `grauAlcancado` to `""`, and omits entries that serialize to `"[]"`.
+- `[page.tsx:valoresIniciaisRetorno]` For non-sombra exams (`!avaliacao.exame.sombra`), pre-populates `defaultValores` only from `avaliacao.valores` whose column `tipo` is `"GONIOMETRIA"` (each entry's `grauAlcancado` reset to `""`) or `"TESTE_ESPECIAL"` (same tests and sides, `resultado` cleared via `testesParaRetorno`), omitting values that end up empty (`""` or `"[]"`). Also loads `listAllTestesEspeciais()` for the form.
 - `[page.tsx:NovoRetornoPage]` For sombra exams (`avaliacao.exame.sombra`), derives `defaultValores` via `montarValoresSombra(execucaoAnterior?.valores ?? [], colunasDoExame(avaliacao))` and passes `valoresSombra={defaultValores}`; otherwise passes `valoresSombra={undefined}`.
 - `[page.tsx:NovoRetornoPage]` Locks `ExameExecucaoForm` to `avaliacao.exame` via `exames={[avaliacao.exame]}` and `fixedExameId={avaliacao.exame.id}`, setting `cancelHref` to `/pacientes/${id}/exames/${execucaoId}`.
 

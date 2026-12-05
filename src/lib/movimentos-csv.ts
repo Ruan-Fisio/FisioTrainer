@@ -3,8 +3,16 @@ import {
   interpretarGrauIdealTexto,
   type GrauIdeal,
 } from "@/lib/goniometria-ideal";
+import { REGIOES_CORPO, inferirRegiaoPeloNome, type RegiaoCorpo } from "@/lib/regioes-corpo";
 
-export type MovimentoCsv = { nome: string } & GrauIdeal;
+export type MovimentoCsv = { nome: string; regiao: RegiaoCorpo | null } & GrauIdeal;
+
+/** Região escrita no CSV (sem diferenciar acento/maiúscula), ou null. */
+function lerRegiao(cell: string | undefined): RegiaoCorpo | null {
+  if (!cell) return null;
+  const alvo = normalizar(cell.trim());
+  return REGIOES_CORPO.find((r) => normalizar(r) === alvo) ?? null;
+}
 
 function parseCsv(text: string): string[][] {
   return text
@@ -23,6 +31,8 @@ function normalizar(cell: string) {
  * - cabeçalho estruturado: nome, inicial, mínimo, máximo (inicial e mínimo opcionais);
  * - cabeçalho antigo: nome, grau (texto livre, convertido por `interpretarGrauIdealTexto`);
  * - sem cabeçalho: nome, grau (colunas 0 e 1).
+ * Coluna "Região" opcional (só com cabeçalho); sem ela, ou com valor fora da lista,
+ * a região é deduzida do nome (`inferirRegiaoPeloNome`) — pode ficar null.
  * Linha sem nome ou com grau inválido é descartada (contada em `descartadas`).
  */
 export function lerCsvMovimentos(text: string): {
@@ -39,6 +49,7 @@ export function lerCsvMovimentos(text: string): {
   const colMin = idx((c) => c.includes("min"));
   const colMax = idx((c) => c.includes("max"));
   const colGrau = idx((c) => c.includes("grau"));
+  const colRegiao = idx((c) => c.includes("regiao"));
 
   const estruturado = colNome !== -1 && colMax !== -1;
   const antigo = !estruturado && colNome !== -1 && colGrau !== -1;
@@ -63,7 +74,10 @@ export function lerCsvMovimentos(text: string): {
       descartadas++;
       continue;
     }
-    registros.push({ nome, ...grau });
+    const regiao =
+      (colRegiao !== -1 && (estruturado || antigo) ? lerRegiao(row[colRegiao]) : null) ??
+      inferirRegiaoPeloNome(nome);
+    registros.push({ nome, regiao, ...grau });
   }
   return { registros, descartadas };
 }

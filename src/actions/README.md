@@ -251,6 +251,11 @@ All 33 files declare module-level `"use server"` (or `'use server'`) on line 1. 
   - `[movimentos.ts:updateMovimento]`: `(id: string, _prevState: MovimentoActionState, formData: FormData) => Promise<MovimentoActionState>`
   - `[movimentos.ts:deleteMovimento]`: `(id: string) => Promise<void>`
   - `[movimentos.ts:importMovimentosCsv]`: `(_prevState: ImportMovimentosState, formData: FormData) => Promise<ImportMovimentosState>`
+- **`testes-especiais.ts`** (`"use server"`):
+  - `[testes-especiais.ts:TesteEspecialActionState]`: `type { error?: string; success?: boolean }`
+  - `[testes-especiais.ts:listTestesEspeciais]`: `(filters: { q?: string; regioes?: string[] }, page: number) => Promise<{ testes, total, totalPages, page }>` — ordered by region (`REGIOES_TESTE` order) then name.
+  - `[testes-especiais.ts:createTesteEspecial]` / `[testes-especiais.ts:updateTesteEspecial]` (bound `id`) / `[testes-especiais.ts:deleteTesteEspecial]`
+  - `[testes-especiais.ts:importarCatalogoTestesEspeciais]`: `() => Promise<{ criados?: number }>` — creates missing manual tests by name, never overwrites.
 - **`treinos.ts`** (`"use server"`):
   - `[treinos.ts:TreinoActionState]`: `type { error?: string; success?: boolean }`
   - `[treinos.ts:AtribuirTreinoActionState]`: `type { error?: string; success?: boolean }`
@@ -346,7 +351,7 @@ All 33 files declare module-level `"use server"` (or `'use server'`) on line 1. 
 
 - **Exam template versioning & presence (`exames.ts`)**:
   - `[exames.ts:listExames]` and `[exame-execucoes.ts:listAllExamesCompletos]` return only current versions (`versaoAtual: true`).
-  - `[exames.ts:colunaData]` enforces column-type-specific field persistence; `[exames.ts:precisaColunaMembro]` prepends a `"Membro"` (`MEMBRO`) column whenever `repetivel && identificarMembro && !temGoniometria(campo)`.
+  - `[exames.ts:colunaData]` enforces column-type-specific field persistence; `[exames.ts:precisaColunaMembro]` prepends a `"Membro"` (`MEMBRO`) column whenever `repetivel && identificarMembro && !temGoniometria(campo)` (`temGoniometria` = any column with `colunaComLadoPorItem`, i.e. `GONIOMETRIA` or `TESTE_ESPECIAL`). `[testes-especiais.ts:listAllTestesEspeciais]` returns the whole library (`TesteEspecialVisao[]`, anatomical order) for exam forms.
   - `[exames.ts:autosalvarExame]` enforces optimistic concurrency via `parseCarregadoEm`/`exameAlteradoDesde` and `updatedAt: carregadoEm` (returning `{ ok: false, conflito: true }` on mismatch). If `prisma.exameExecucao.count({ where: { exameId: id } }) > 0`, it archives the existing version (`versaoAtual: false`) and creates a new version (`versaoAtual: true`, `exameOrigemId: id`) atomically in `prisma.$transaction` (`criarNovaVersaoExame`); otherwise it updates in place preserving IDs (`updateExameInPlace`).
   - `[exames.ts:resolverVersaoAtual]` walks up to 50 `exameOrigemId` hops composing ID maps; `[exames.ts:registrarPresenca]` treats editor heartbeats within `PRESENCA_VALIDADE_MS = 30_000` ms as active and prunes entries older than 24 hours.
 - **Exam executions & R2 media guards (`exame-execucoes.ts`, `exame-imagens.ts`, `pre-cadastros.ts`)**:

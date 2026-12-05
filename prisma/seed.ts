@@ -2,6 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { catalogoTestesEspeciais } from "../src/lib/testes-especiais-catalogo";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -90,6 +91,10 @@ async function main() {
       percentual: 2.3,
     },
   });
+
+  // Biblioteca de Testes Especiais: testes do manual que ainda não existem (pelo nome).
+  // Nunca sobrescreve um teste editado na tela — mesma regra do botão "Importar testes do manual".
+  await prisma.testeEspecial.createMany({ data: catalogoTestesEspeciais(), skipDuplicates: true });
 
   console.log("Seed concluído: admin@admin.com criado/atualizado.");
 }

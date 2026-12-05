@@ -6,15 +6,17 @@ import { SearchInput } from "@/components/filters/search-input";
 import { MovimentosTable } from "@/components/movimentos/movimentos-table";
 import { MovimentoCsvImport } from "@/components/movimentos/movimento-csv-import";
 import { TableSkeleton } from "@/components/skeletons/table-skeleton";
+import { RegiaoFilter } from "@/components/regioes/regiao-filter";
+import { parseListParam } from "@/lib/search-params";
 
 type PageProps = {
-  searchParams: Promise<{ page?: string; q?: string }>;
+  searchParams: Promise<{ page?: string; q?: string; regioes?: string }>;
 };
 
 export default async function BibliotecaGoniometriaPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const page = Number(params.page ?? "1") || 1;
-  const search = params.q ?? "";
+  const filters = { q: params.q ?? "", regioes: parseListParam(params.regioes) };
 
   return (
     <div className="flex flex-col gap-6">
@@ -36,10 +38,15 @@ export default async function BibliotecaGoniometriaPage({ searchParams }: PagePr
         </div>
       </div>
 
-      <SearchInput defaultValue={search} placeholder="Buscar por nome..." />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <SearchInput defaultValue={filters.q} placeholder="Buscar por nome..." />
+        </div>
+        <RegiaoFilter selecionadas={filters.regioes} />
+      </div>
 
-      <Suspense key={`${page}-${search}`} fallback={<TableSkeleton />}>
-        <MovimentosTable page={page} search={search} />
+      <Suspense key={`${page}-${filters.q}-${params.regioes ?? ""}`} fallback={<TableSkeleton />}>
+        <MovimentosTable page={page} filters={filters} />
       </Suspense>
     </div>
   );

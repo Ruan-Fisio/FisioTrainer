@@ -35,6 +35,7 @@ import {
 } from "@/lib/reordenar";
 import type { ExameActionState } from "@/actions/exames";
 import {
+  colunaComLadoPorItem,
   novoIdLocal,
   type CampoDraft,
   type ColunaDraft,
@@ -90,6 +91,7 @@ const TIPO_COLUNA_LABELS: Record<TipoColuna, string> = {
   MULTIPLA_ESCOLHA: "Múltipla escolha",
   SIM_NAO: "Sim/Não",
   GONIOMETRIA: "Goniometria",
+  TESTE_ESPECIAL: "Testes especiais",
   CALCULADO: "Calculado (fórmula)",
 };
 
@@ -436,7 +438,7 @@ function SecaoCard({
             </label>
 
             {(campo.repetivel ||
-              campo.colunas.some((c) => c.tipo === "GONIOMETRIA")) && (
+              campo.colunas.some((c) => colunaComLadoPorItem(c.tipo))) && (
               <label
                 onClick={(e) => {
                   e.preventDefault();
@@ -453,6 +455,8 @@ function SecaoCard({
                 />
                 {campo.colunas.some((c) => c.tipo === "GONIOMETRIA")
                   ? "Identificar o lado (Esquerdo/Direito/Bilateral) de cada movimento"
+                  : campo.colunas.some((c) => c.tipo === "TESTE_ESPECIAL")
+                    ? "Identificar o lado (Esquerdo/Direito/Bilateral) de cada teste"
                   : "Identificar o membro de cada entrada (Esquerdo/Direito/Bilateral)"}
               </label>
             )}
@@ -2080,6 +2084,12 @@ function ExamePreview({ nome, secoes }: { nome: string; secoes: SecaoDraft[] }) 
                         <div className="rounded-lg border border-input p-2 text-xs text-muted-foreground">
                           Multisseleção de movimentos (Biblioteca de
                           Movimento)
+                        </div>
+                      ) : coluna.tipo === "TESTE_ESPECIAL" ? (
+                        <div className="rounded-lg border border-input p-2 text-xs text-muted-foreground">
+                          Multisseleção de testes (Biblioteca de Testes
+                          Especiais), com resultado, vídeo de apoio e os campos
+                          de avaliação de cada teste
                         </div>
                       ) : coluna.tipo === "CALCULADO" ? (
                         <div className="flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/5 px-2.5 py-1.5 text-xs text-violet-700 dark:text-violet-300">

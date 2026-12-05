@@ -112,6 +112,10 @@ Cada opção (manual **ou** automática por fórmula) pode ter uma cor — **Azu
 - **Execução** (`exame-execucao-form.tsx`): a linha da opção marcada ganha fundo/borda da cor. **Detalhe** (`execucao-detalhe.tsx`, clínica e portal): valores marcados viram chips coloridos.
 - Classes Tailwind ficam em `COR_OPCAO_CLASSES` (strings literais, senão o Tailwind não gera). A Comparação Rápida também mostra os chips coloridos (`ValorColuna` recebe `coresOpcoes`). Fora de escopo: relatório comparativo ainda mostra texto puro.
 
+## Testes Especiais no exame
+
+Coluna `TESTE_ESPECIAL`, análoga à Goniometria — regras em `docs/biblioteca-testes-especiais.md` ("Uso em exames"). Mudou o formato do valor → atualizar `src/lib/teste-especial-valor.ts` (e os testes).
+
 ## Exame Sombra — prefill de Retorno com os valores da execução anterior
 
 `Exame.sombra` (boolean, checkbox "Exame sombra" no cadastro do exame, `exame-form.tsx`) marca exames recorrentes (ex. testes de força) cujo Retorno deve vir pré-preenchido com os valores da **execução mais recente** do paciente para aquele exame (Avaliação ou Retorno, o que for mais novo — nunca só a Avaliação raiz), em **todos os tipos de coluna**, inclusive o grau atingido de Goniometria (que para exames não-sombra continua sempre em branco, comportamento legado).

@@ -1,4 +1,4 @@
-import { listMovimentos } from "@/actions/movimentos";
+import { listMovimentos, type MovimentoFiltros } from "@/actions/movimentos";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -11,22 +11,24 @@ import {
 import { MovimentoRowActions } from "@/components/movimentos/movimento-row-actions";
 import { PaginationControls } from "@/components/filters/pagination-controls";
 import { formatarGrauIdeal } from "@/lib/goniometria-ideal";
+import { SEM_REGIAO } from "@/lib/regioes-corpo";
 
 function FaixaIdeal({ min, max }: { min: number | null; max: number }) {
   return <>{min !== null ? `${min}° – ${max}°` : `${max}°`}</>;
 }
 
+function Regiao({ regiao }: { regiao: string | null }) {
+  return regiao ? <>{regiao}</> : <span className="text-destructive">{SEM_REGIAO}</span>;
+}
+
 export async function MovimentosTable({
   page,
-  search,
+  filters,
 }: {
   page: number;
-  search: string;
+  filters: MovimentoFiltros;
 }) {
-  const { movimentos, total, totalPages } = await listMovimentos(
-    { q: search },
-    page,
-  );
+  const { movimentos, total, totalPages } = await listMovimentos(filters, page);
 
   if (movimentos.length === 0) {
     return (
@@ -49,11 +51,11 @@ export async function MovimentosTable({
       <div className="flex flex-col gap-3 md:hidden">
         {movimentos.map((movimento) => (
           <Card key={movimento.id}>
-            <CardContent className="flex items-center gap-3 p-4">
+            <CardContent className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{movimento.nome}</p>
                 <p className="text-sm text-muted-foreground">
-                  Grau ideal: {formatarGrauIdeal(movimento)}
+                  <Regiao regiao={movimento.regiao} /> · {formatarGrauIdeal(movimento)}
                 </p>
               </div>
               <MovimentoRowActions id={movimento.id} nome={movimento.nome} />
@@ -68,6 +70,7 @@ export async function MovimentosTable({
           <TableHeader>
             <TableRow>
               <TableHead>Nome</TableHead>
+              <TableHead className="w-[160px]">Região</TableHead>
               <TableHead className="w-[120px]">Grau inicial</TableHead>
               <TableHead className="w-[160px]">Grau ideal</TableHead>
               <TableHead className="w-[120px] text-right">Ações</TableHead>
@@ -78,6 +81,9 @@ export async function MovimentosTable({
               <TableRow key={movimento.id}>
                 <TableCell className="font-medium">
                   {movimento.nome}
+                </TableCell>
+                <TableCell>
+                  <Regiao regiao={movimento.regiao} />
                 </TableCell>
                 <TableCell className="tabular-nums">{movimento.grauInicial}°</TableCell>
                 <TableCell className="tabular-nums">

@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { coresAlinhadasParaPersistir } from "@/lib/cor-opcao";
 import { pontuacoesAlinhadasParaPersistir } from "@/lib/pontuacao-opcao";
-import { exameParaDraft, type ExameDraft } from "@/lib/exame-draft";
+import { colunaComLadoPorItem, exameParaDraft, type ExameDraft } from "@/lib/exame-draft";
 import {
   ehRegistroNaoEncontrado,
   exameAlteradoDesde,
@@ -146,8 +146,9 @@ function colunaData(coluna: ColunaInput, ordem: number) {
   };
 }
 
+/** Goniometria e Testes Especiais identificam o lado por item, dentro do valor. */
 function temGoniometria(campo: CampoInput) {
-  return campo.colunas.some((c) => c.tipo === "GONIOMETRIA");
+  return campo.colunas.some((c) => colunaComLadoPorItem(c.tipo));
 }
 
 /**

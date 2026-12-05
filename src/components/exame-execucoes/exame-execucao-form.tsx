@@ -79,6 +79,12 @@ import { cn } from "@/lib/utils";
 import { valorPreenchido } from "@/lib/exame-sombra";
 import { parseGoniometriaValor } from "@/lib/goniometria";
 import {
+  parseTestesEspeciaisValor,
+  serializarTestesEspeciais,
+} from "@/lib/teste-especial-valor";
+import type { TesteEspecialVisao } from "@/lib/testes-especiais";
+import { TesteEspecialField } from "@/components/exame-execucoes/teste-especial-field";
+import {
   parseSelecionadas,
   serializeSelecionadas,
   toggleSelecionada,
@@ -122,6 +128,7 @@ export type ExameCompleto = {
           | "MULTIPLA_ESCOLHA"
           | "SIM_NAO"
           | "GONIOMETRIA"
+          | "TESTE_ESPECIAL"
           | "MEMBRO"
           | "CALCULADO";
         formatacao: string | null;
@@ -219,6 +226,7 @@ function SecaoFields({
   addLinha,
   removeLinha,
   movimentos,
+  testesEspeciais,
   camposSombraPendentes,
   colunaOculta,
   resultadosCalculados,
@@ -232,6 +240,7 @@ function SecaoFields({
   addLinha: (campoId: string) => void;
   removeLinha: (campoId: string, linhaId: string) => void;
   movimentos: MovimentoOption[];
+  testesEspeciais: TesteEspecialVisao[];
   camposSombraPendentes: Set<string>;
   colunaOculta: (colunaId: string, linhaId: string) => boolean;
   resultadosCalculados: Map<string, { valor: number } | { erro: string }>;
@@ -489,6 +498,19 @@ function SecaoFields({
                                   )
                                 }
                               />
+                            ) : coluna.tipo === "TESTE_ESPECIAL" ? (
+                              <TesteEspecialField
+                                options={testesEspeciais}
+                                value={parseTestesEspeciaisValor(valorAtual)}
+                                comLado={campo.identificarMembro}
+                                onChange={(entries) =>
+                                  updateValor(
+                                    coluna.id,
+                                    linhaId,
+                                    serializarTestesEspeciais(entries),
+                                  )
+                                }
+                              />
                             ) : coluna.tipo === "SIM_NAO" ? (
                               <select
                                 className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
@@ -603,6 +625,7 @@ export function ExameExecucaoForm({
   cancelHref,
   successLabel,
   movimentos,
+  testesEspeciais = [],
   paciente,
   pacienteId,
   execucaoId: execucaoIdEdicao,
@@ -619,6 +642,8 @@ export function ExameExecucaoForm({
   cancelHref: string;
   successLabel: string;
   movimentos: MovimentoOption[];
+  /** Biblioteca de Testes Especiais — opções das colunas TESTE_ESPECIAL. */
+  testesEspeciais?: TesteEspecialVisao[];
   /** Dados do perfil do paciente, referenciáveis como {Idade}/{Sexo} nas fórmulas. */
   paciente?: DadosPacienteFormula;
   /** Paciente dono do exame: as imagens sobem para a área dele no R2. */
@@ -1141,6 +1166,7 @@ export function ExameExecucaoForm({
             addLinha={addLinha}
             removeLinha={removeLinha}
             movimentos={movimentos}
+            testesEspeciais={testesEspeciais}
             camposSombraPendentes={camposSombraPendentes}
             colunaOculta={colunaOculta}
             resultadosCalculados={resultadosCalculados}
@@ -1186,6 +1212,7 @@ export function ExameExecucaoForm({
             addLinha={addLinha}
             removeLinha={removeLinha}
             movimentos={movimentos}
+            testesEspeciais={testesEspeciais}
             camposSombraPendentes={camposSombraPendentes}
             colunaOculta={colunaOculta}
             resultadosCalculados={resultadosCalculados}

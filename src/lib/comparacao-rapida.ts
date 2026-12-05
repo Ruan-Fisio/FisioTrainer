@@ -7,7 +7,9 @@ import {
   type VariavelExame,
 } from "@/lib/exame-formula";
 import { parsePontuacoes } from "@/lib/pontuacao-opcao";
+import { parseGoniometriaValor } from "@/lib/goniometria";
 import { parseNumero } from "@/lib/relatorio-comparativo";
+import { itensResultadoTeste, parseTestesEspeciaisValor } from "@/lib/teste-especial-valor";
 
 export type ComparacaoRapidaColuna = {
   id: string;
@@ -318,6 +320,14 @@ export function montarSeriesNumericas(
 
   for (const secao of secoes) {
     for (const linha of secao.linhas) {
+      if (linha.coluna.tipo === "TESTE_ESPECIAL") {
+        series.push(...seriesTesteEspecial(secao.id, linha, execucaoIds));
+        continue;
+      }
+      if (linha.coluna.tipo === "GONIOMETRIA") {
+        series.push(...seriesGoniometria(secao.id, linha, execucaoIds));
+        continue;
+      }
       if (linha.coluna.tipo !== "NUMERO" && linha.coluna.tipo !== "CALCULADO") continue;
 
       const pontos = execucaoIds.map((execucaoId) => ({
@@ -341,6 +351,108 @@ export function montarSeriesNumericas(
     }
   }
 
+  return series;
+}
+
+/** Nome + lado, para casar o mesmo item (teste/movimento) entre execuções. */
+type ItemComLado = { nome: string; lado?: string };
+
+function itensDistintos(listas: ItemComLado[][]): ItemComLado[] {
+  const vistos = new Map<string, ItemComLado>();
+  for (const lista of listas) {
+    for (const item of lista) {
+      const chave = `${item.nome}::${item.lado ?? ""}`;
+      if (!vistos.has(chave)) vistos.set(chave, { nome: item.nome, lado: item.lado || undefined });
+    }
+  }
+  return [...vistos.values()];
+}
+
+/**
+ * Chave de série de um item dentro da coluna. O nome vai codificado: as chaves
+ * escolhidas seguem para o PDF separadas por vírgula (e nome pode ter vírgula).
+ */
+function chaveItem(linha: LinhaComparacaoRapida, item: ItemComLado, sufixo: string) {
+  return `${linha.coluna.id}::${linha.linha}::${encodeURIComponent(item.nome)}::${item.lado ?? ""}::${sufixo}`;
+}
+
+function rotuloItem(item: ItemComLado) {
+  return item.lado ? `${item.nome} (${item.lado})` : item.nome;
+}
+
+/**
+ * Coluna TESTE_ESPECIAL: uma série por teste + lado para cada campo numérico
+ * (EVA, medida). Resultado e sim/não são texto e ficam só na tabela.
+ */
+function seriesTesteEspecial(
+  secaoId: string,
+  linha: LinhaComparacaoRapida,
+  execucaoIds: string[],
+): SerieNumerica[] {
+  const porExecucao = execucaoIds.map((id) =>
+    parseTestesEspeciaisValor(linha.valoresPorExecucaoId.get(id) ?? ""),
+  );
+  const series: SerieNumerica[] = [];
+  for (const teste of itensDistintos(porExecucao)) {
+    const doTeste = porExecucao.map((lista) =>
+      lista.find((e) => e.nome === teste.nome && (e.lado || undefined) === teste.lado),
+    );
+    const itensPorExecucao = doTeste.map((e) => (e ? itensResultadoTeste(e) : []));
+    const camposNumericos = itensDistintosPorChave(itensPorExecucao.flat()).filter(
+      (item) => item.tipo === "eva" || item.tipo === "numero",
+    );
+    for (const campo of camposNumericos) {
+      const pontos = execucaoIds.map((execucaoId, i) => ({
+        execucaoId,
+        valor: itensPorExecucao[i].find((item) => item.chave === campo.chave)?.numero ?? null,
+      }));
+      if (pontos.every((p) => p.valor === null)) continue;
+      series.push({
+        secaoId,
+        chave: chaveItem(linha, teste, campo.chave),
+        titulo: `${rotuloItem(teste)} — ${campo.tipo === "eva" ? "Dor (EVA)" : "Medida"}`,
+        unidade: campo.unidade,
+        pontos,
+      });
+    }
+  }
+  return series;
+}
+
+function itensDistintosPorChave<T extends { chave: string }>(itens: T[]): T[] {
+  const porChave = new Map<string, T>();
+  for (const item of itens) if (!porChave.has(item.chave)) porChave.set(item.chave, item);
+  return [...porChave.values()];
+}
+
+/** Coluna GONIOMETRIA: uma série por movimento + lado, com o grau alcançado. */
+function seriesGoniometria(
+  secaoId: string,
+  linha: LinhaComparacaoRapida,
+  execucaoIds: string[],
+): SerieNumerica[] {
+  const porExecucao = execucaoIds.map((id) =>
+    parseGoniometriaValor(linha.valoresPorExecucaoId.get(id) ?? ""),
+  );
+  const series: SerieNumerica[] = [];
+  for (const movimento of itensDistintos(porExecucao)) {
+    const pontos = execucaoIds.map((execucaoId, i) => ({
+      execucaoId,
+      valor: parseNumero(
+        porExecucao[i].find(
+          (e) => e.nome === movimento.nome && (e.lado || undefined) === movimento.lado,
+        )?.grauAlcancado,
+      ),
+    }));
+    if (pontos.every((p) => p.valor === null)) continue;
+    series.push({
+      secaoId,
+      chave: chaveItem(linha, movimento, "grau"),
+      titulo: rotuloItem(movimento),
+      unidade: "graus",
+      pontos,
+    });
+  }
   return series;
 }
 

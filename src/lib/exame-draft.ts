@@ -24,7 +24,17 @@ export type TipoColunaDraft =
   | "MULTIPLA_ESCOLHA"
   | "SIM_NAO"
   | "GONIOMETRIA"
+  | "TESTE_ESPECIAL"
   | "CALCULADO";
+/**
+ * Colunas "de biblioteca" (Goniometria, Testes Especiais) guardam uma lista de itens
+ * no valor, e o lado (Esquerdo/Direito/Bilateral) vai em cada item — não numa coluna
+ * "Membro" à parte.
+ */
+export function colunaComLadoPorItem(tipo: string): boolean {
+  return tipo === "GONIOMETRIA" || tipo === "TESTE_ESPECIAL";
+}
+
 export type DirecaoIdealDraft = "MAIOR_MELHOR" | "MENOR_MELHOR" | "PROXIMO_IDEAL";
 
 export type ColunaDraft = {

@@ -16,6 +16,7 @@ import {
   Stethoscope,
   ClipboardCheck,
   FileSignature,
+  Bone,
 } from "lucide-react";
 
 export type NavLeaf = {
@@ -51,6 +52,11 @@ export const navItems: NavItem[] = [
     title: "Biblioteca de Goniometria",
     href: "/biblioteca-goniometria",
     icon: Activity,
+  },
+  {
+    title: "Biblioteca de Testes Especiais",
+    href: "/biblioteca-testes-especiais",
+    icon: Bone,
   },
   { title: "Usuários", href: "/usuarios", icon: Users },
   { title: "Configurações", href: "/configuracoes", icon: Settings },

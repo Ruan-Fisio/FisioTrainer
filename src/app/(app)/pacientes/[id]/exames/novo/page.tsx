@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createAvaliacao, listAllExamesCompletos } from "@/actions/exame-execucoes";
 import { listAllMovimentos } from "@/actions/movimentos";
+import { listAllTestesEspeciais } from "@/actions/testes-especiais";
 import { ExameExecucaoForm } from "@/components/exame-execucoes/exame-execucao-form";
 import { idadeEmAnos } from "@/lib/idade";
 
@@ -12,11 +13,12 @@ export default async function NovaAvaliacaoPage({
 }) {
   const { id } = await params;
 
-  const [paciente, exames, movimentos] = await Promise.all([
+  const [paciente, exames, movimentos, testesEspeciais] = await Promise.all([
     prisma.paciente.findUnique({ where: { id }, select: { id: true, nome: true, sexo: true, dataNascimento: true },
     }),
     listAllExamesCompletos(),
     listAllMovimentos(),
+    listAllTestesEspeciais(),
   ]);
 
   if (!paciente) notFound();
@@ -35,6 +37,7 @@ export default async function NovaAvaliacaoPage({
         action={createAvaliacaoWithPaciente}
         exames={exames}
         movimentos={movimentos}
+        testesEspeciais={testesEspeciais}
         pacienteId={id}
         paciente={{ sexo: paciente.sexo, idade: idadeEmAnos(paciente.dataNascimento) }}
         cancelHref={`/pacientes/${id}`}

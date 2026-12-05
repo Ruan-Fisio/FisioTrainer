@@ -507,3 +507,58 @@ describe("acrescentarValoresCalculados", () => {
     ).toBe(execucoes);
   });
 });
+
+describe("montarSeriesNumericas — Testes Especiais e Goniometria", () => {
+  function secoesCom(tipo: string, valores: Record<string, string>) {
+    const exame: ComparacaoRapidaExame = {
+      secoes: [
+        {
+          id: "s1",
+          nome: "Testes",
+          ordem: 0,
+          campos: [{ id: "c1", nome: "", ordem: 0, repetivel: false, colunas: [coluna("col", "Testes", tipo)] }],
+        },
+      ],
+    };
+    return montarLinhasComparacaoRapida(
+      exame,
+      Object.entries(valores).map(([id, valor]) => ({ id, valores: [{ colunaId: "col", linha: 0, valor }] })),
+    );
+  }
+
+  it("teste especial: série por teste + lado para EVA e medida, nunca para Resultado/sim-não", () => {
+    const teste = (lado: string, dor: number | null, medida?: number) => ({
+      nome: "Teste, de Neer",
+      lado,
+      camposAvaliacao: ["dor", "formigamento", "medida"],
+      resultado: { resultado: "Positivo", dor, formigamento: true, ...(medida !== undefined ? { medida } : {}) },
+    });
+    const secoes = secoesCom("TESTE_ESPECIAL", {
+      a: JSON.stringify([teste("Direito", 8, 3), teste("Esquerdo", 2)]),
+      r: JSON.stringify([teste("Direito", 3)]),
+    });
+    const series = montarSeriesNumericas(secoes, ["a", "r"]);
+    expect(series.map((s) => [s.titulo, s.unidade, s.pontos.map((p) => p.valor)])).toEqual([
+      ["Teste, de Neer (Direito) — Dor (EVA)", null, [8, 3]],
+      ["Teste, de Neer (Direito) — Medida", "cm", [3, null]],
+      ["Teste, de Neer (Esquerdo) — Dor (EVA)", null, [2, null]],
+    ]);
+    // A chave segue para o PDF separada por vírgula: o nome vai codificado.
+    expect(series.every((s) => !s.chave.includes(","))).toBe(true);
+    expect(new Set(series.map((s) => s.chave)).size).toBe(3);
+  });
+
+  it("goniometria: série por movimento + lado com o grau alcançado", () => {
+    const secoes = secoesCom("GONIOMETRIA", {
+      a: JSON.stringify([{ nome: "Ombro Flexão", lado: "Direito", grauAlcancado: "120" }]),
+      r: JSON.stringify([
+        { nome: "Ombro Flexão", lado: "Direito", grauAlcancado: "150" },
+        { nome: "Ombro Abdução", grauAlcancado: "" },
+      ]),
+    });
+    const series = montarSeriesNumericas(secoes, ["a", "r"]);
+    expect(series.map((s) => [s.titulo, s.unidade, s.pontos.map((p) => p.valor)])).toEqual([
+      ["Ombro Flexão (Direito)", "graus", [120, 150]],
+    ]);
+  });
+});

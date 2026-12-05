@@ -129,10 +129,12 @@ async function FinanceiroLoader({
   pacienteId,
   pacienteNome,
   pacienteContato,
+  destacarCobrancaId,
 }: {
   pacienteId: string;
   pacienteNome: string;
   pacienteContato: string | null;
+  destacarCobrancaId?: string;
 }) {
   const session = await auth();
   const [atribuicoes, cobrancas, profissional] = await Promise.all([
@@ -154,16 +156,21 @@ async function FinanceiroLoader({
       cobrancas={cobrancas}
       atribuicoes={atribuicoes}
       cnpjPix={profissional?.cpfCnpj ?? null}
+      destacarId={destacarCobrancaId}
     />
   );
 }
 
 export default async function PacienteDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ cobranca?: string | string[] }>;
 }) {
   const { id } = await params;
+  const { cobranca } = await searchParams;
+  const destacarCobrancaId = typeof cobranca === "string" ? cobranca : undefined;
 
   const paciente = await prisma.paciente.findUnique({ where: { id } });
 
@@ -325,6 +332,7 @@ export default async function PacienteDetailPage({
                   pacienteId={id}
                   pacienteNome={paciente.nome}
                   pacienteContato={paciente.contato}
+                  destacarCobrancaId={destacarCobrancaId}
                 />
               </Suspense>
             ),

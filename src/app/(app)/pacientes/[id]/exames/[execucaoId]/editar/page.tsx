@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getExecucao, updateExecucao } from "@/actions/exame-execucoes";
 import { listAllMovimentos } from "@/actions/movimentos";
+import { listAllTestesEspeciais } from "@/actions/testes-especiais";
 import { listarImagensExecucao } from "@/actions/exame-imagens";
 import { ExameExecucaoForm } from "@/components/exame-execucoes/exame-execucao-form";
 
@@ -11,9 +12,10 @@ export default async function EditarExecucaoPage({
 }) {
   const { id, execucaoId } = await params;
 
-  const [execucao, movimentos, imagens] = await Promise.all([
+  const [execucao, movimentos, testesEspeciais, imagens] = await Promise.all([
     getExecucao(execucaoId),
     listAllMovimentos(),
+    listAllTestesEspeciais(),
     listarImagensExecucao(execucaoId),
   ]);
 
@@ -34,6 +36,7 @@ export default async function EditarExecucaoPage({
         action={updateExecucaoWithIds}
         exames={[execucao.exame]}
         movimentos={movimentos}
+        testesEspeciais={testesEspeciais}
         pacienteId={id}
         paciente={{ sexo: execucao.paciente.sexo, idade: execucao.idadePaciente }}
         fixedExameId={execucao.exame.id}

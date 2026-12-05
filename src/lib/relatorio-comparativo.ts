@@ -1,4 +1,5 @@
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import { itensResultadoTeste, parseTestesEspeciaisValor } from "@/lib/teste-especial-valor";
 import { formatarDataSemHora } from "@/lib/format";
 import { formatarIdade } from "@/lib/idade";
 import {
@@ -51,6 +52,8 @@ export type LinhaComparativo = {
   progresso: number | null;
   classificacaoAvaliacao: Classificacao | null;
   classificacaoRetorno: Classificacao | null;
+  /** De qual coluna "de biblioteca" a linha veio (ausente nas colunas comuns). */
+  origem?: "goniometria" | "teste_especial";
 };
 
 export type SecaoComparativo = {
@@ -179,13 +182,19 @@ export function graficosDaSecao(
 
   if (itensGraficaveis.length === 0) return [];
 
-  const ehGoniometria = secao.linhas.some((linha) => linha.contexto !== null);
+  const ehGoniometria = secao.linhas.some((linha) => linha.origem === "goniometria");
   const unidades = new Set(
     secao.linhas.map((linha) => linha.unidade).filter(Boolean),
   );
+  // Testes especiais misturam EVA (sem unidade) e medida (cm) na mesma seção: a
+  // unidade só vale se TODA linha do gráfico tiver a mesma.
+  const temTeste = secao.linhas.some((linha) => linha.origem === "teste_especial");
+  const todasComUnidade = secao.linhas
+    .filter((linha) => linha.avaliacaoNumero !== null || linha.retornoNumero !== null)
+    .every((linha) => linha.unidade);
   const sufixo = ehGoniometria
     ? "°"
-    : unidades.size === 1
+    : unidades.size === 1 && (!temTeste || todasComUnidade)
       ? ` ${[...unidades][0]}`
       : "";
 
@@ -296,6 +305,75 @@ function linhasDoCampo(
   return linhas.size > 0 ? Array.from(linhas).sort((a, b) => a - b) : [0];
 }
 
+const ORDEM_LADO = ["", "Esquerdo", "Direito", "Bilateral"];
+
+/**
+ * Coluna TESTE_ESPECIAL: uma linha por (teste, lado, campo da avaliação) —
+ * "Teste de Neer — Resultado", "Teste de Neer — EVA"… O teste casa entre avaliação e
+ * retorno pelo nome + lado. Progresso só na EVA (menos dor = melhora); EVA e medida
+ * vão para o gráfico, Resultado e sim/não não (texto).
+ */
+function linhasTesteEspecial(
+  chaveColuna: string,
+  tituloColuna: string,
+  avalRaw: string,
+  retRaw: string,
+): LinhaComparativo[] {
+  const aval = parseTestesEspeciaisValor(avalRaw);
+  const ret = parseTestesEspeciaisValor(retRaw);
+  const chaveEntry = (e: { nome: string; lado?: string }) => `${e.nome}::${e.lado ?? ""}`;
+  const chaves = Array.from(new Set([...aval.map(chaveEntry), ...ret.map(chaveEntry)])).sort(
+    (a, b) => {
+      const [nomeA, ladoA] = a.split("::");
+      const [nomeB, ladoB] = b.split("::");
+      if (nomeA !== nomeB) return nomeA.localeCompare(nomeB);
+      return ORDEM_LADO.indexOf(ladoA) - ORDEM_LADO.indexOf(ladoB);
+    },
+  );
+
+  const linhas: LinhaComparativo[] = [];
+  for (const chaveTeste of chaves) {
+    const avalEntry = aval.find((e) => chaveEntry(e) === chaveTeste);
+    const retEntry = ret.find((e) => chaveEntry(e) === chaveTeste);
+    const base = (avalEntry ?? retEntry)!;
+    const avalItens = avalEntry ? itensResultadoTeste(avalEntry) : [];
+    const retItens = retEntry ? itensResultadoTeste(retEntry) : [];
+    // Campos da união (o teste pode ter ganhado/perdido campo entre uma execução e outra).
+    const chavesCampo = Array.from(
+      new Set([...avalItens.map((i) => i.chave), ...retItens.map((i) => i.chave)]),
+    );
+
+    for (const chaveCampo of chavesCampo) {
+      const a = avalItens.find((i) => i.chave === chaveCampo);
+      const r = retItens.find((i) => i.chave === chaveCampo);
+      const item = (a ?? r)!;
+      const progresso =
+        item.tipo === "eva" && a?.numero != null && r?.numero != null
+          ? a.numero - r.numero
+          : null;
+      linhas.push({
+        chave: `${chaveColuna}::${chaveTeste}::${chaveCampo}`,
+        rotulo: `${base.nome} — ${item.rotulo}`,
+        lado: base.lado || null,
+        contexto: tituloColuna,
+        unidade: item.unidade,
+        valorIdeal: null,
+        avaliacaoValor: a?.texto ?? null,
+        avaliacaoDist: null,
+        avaliacaoNumero: a?.numero ?? null,
+        retornoValor: r?.texto ?? null,
+        retornoDist: null,
+        retornoNumero: r?.numero ?? null,
+        progresso,
+        classificacaoAvaliacao: null,
+        classificacaoRetorno: null,
+        origem: "teste_especial",
+      });
+    }
+  }
+  return linhas;
+}
+
 export function montarComparativo(
   exame: ExameParaComparativo,
   avaliacaoValores: ValorExecucao[],
@@ -385,8 +463,14 @@ export function montarComparativo(
                   avalDist !== null ? classificarDistancia(avalDist) : null,
                 classificacaoRetorno:
                   retDist !== null ? classificarDistancia(retDist) : null,
+                origem: "goniometria",
               });
             }
+            continue;
+          }
+
+          if (coluna.tipo === "TESTE_ESPECIAL") {
+            linhas.push(...linhasTesteEspecial(chave, coluna.titulo, avalRaw, retRaw));
             continue;
           }
 

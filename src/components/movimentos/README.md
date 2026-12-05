@@ -5,7 +5,7 @@ Provides UI components for listing, creating, editing, deleting, and CSV-importi
 
 ## Interface
 - `[movimento-csv-import.tsx:MovimentoCsvImport]`: Client component (`"use client"`) taking no props; renders a dialog with a CSV upload form wired to `importMovimentosCsv`.
-- `[movimento-form.tsx:MovimentoForm]`: Client component (`"use client"`) accepting `{ action: (prevState: MovimentoActionState, formData: FormData) => Promise<MovimentoActionState>; defaultValues?: { nome: string; grauIdeal: string }; mode: "create" | "edit" }`.
+- `[movimento-form.tsx:MovimentoForm]`: Client component (`"use client"`) accepting `{ action: (prevState: MovimentoActionState, formData: FormData) => Promise<MovimentoActionState>; defaultValues?: { nome: string; regiao: string | null } & GrauIdeal; mode: "create" | "edit" }`.
 - `[movimento-row-actions.tsx:MovimentoRowActions]`: Client component (`"use client"`) accepting `{ id: string; nome: string }`; renders an edit link and a delete confirmation dialog.
 - `[movimentos-table.tsx:MovimentosTable]`: Async server component accepting `{ page: number; search: string }`; fetches and renders paginated movements in responsive mobile card and desktop table layouts with `PaginationControls`.
 

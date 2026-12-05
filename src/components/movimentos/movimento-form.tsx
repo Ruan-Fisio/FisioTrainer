@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormActions } from "@/components/ui/form-actions";
+import { RegiaoSelect } from "@/components/regioes/regiao-select";
 import type { MovimentoActionState } from "@/actions/movimentos";
 import { formatarGrauIdeal, type GrauIdeal } from "@/lib/goniometria-ideal";
 
@@ -20,7 +21,7 @@ export function MovimentoForm({
     prevState: MovimentoActionState,
     formData: FormData,
   ) => Promise<MovimentoActionState>;
-  defaultValues?: { nome: string } & GrauIdeal;
+  defaultValues?: { nome: string; regiao: string | null } & GrauIdeal;
   mode: "create" | "edit";
 }) {
   const router = useRouter();
@@ -96,6 +97,7 @@ export function MovimentoForm({
           required
         />
       </div>
+      <RegiaoSelect defaultValue={defaultValues?.regiao} />
       <fieldset className="flex flex-col gap-4 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium">Amplitude de movimento</legend>
         {campoGrau("grauInicial", "Grau inicial", "Posição de partida. Normalmente 0°.")}

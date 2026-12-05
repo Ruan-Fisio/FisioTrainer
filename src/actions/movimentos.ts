@@ -6,47 +6,60 @@ import { movimentoSchema } from "@/lib/validations/movimento";
 import { exigirSessao } from "@/lib/sessao";
 import { formatarGrauIdeal } from "@/lib/goniometria-ideal";
 import { lerCsvMovimentos } from "@/lib/movimentos-csv";
+import { ehRegiaoCorpo, ordenarPorRegiao } from "@/lib/regioes-corpo";
 
 const PAGE_SIZE = 10;
 const ROUTE = "/biblioteca-goniometria";
 
-export async function listMovimentos(filters: { q?: string }, page: number) {
-  await exigirSessao();
-  const where = filters.q
-    ? { nome: { contains: filters.q, mode: "insensitive" as const } }
-    : {};
+export type MovimentoFiltros = { q?: string; regioes?: string[] };
 
-  const [movimentos, total] = await Promise.all([
-    prisma.movimento.findMany({
-      where,
-      orderBy: { nome: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
+export async function listMovimentos(filters: MovimentoFiltros, page: number) {
+  await exigirSessao();
+  const regioes = (filters.regioes ?? []).filter(ehRegiaoCorpo);
+  const where = {
+    ...(filters.q ? { nome: { contains: filters.q, mode: "insensitive" as const } } : {}),
+    ...(regioes.length > 0 ? { regiao: { in: regioes } } : {}),
+  };
+
+  // Ordem anatômica da região (não alfabética) → ordena em memória; a biblioteca é pequena.
+  const [todos, total] = await Promise.all([
+    prisma.movimento.findMany({ where }),
     prisma.movimento.count({ where }),
   ]);
 
   return {
-    movimentos,
+    movimentos: ordenarPorRegiao(todos).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     total,
     totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     page,
   };
 }
 
-/** Opções do campo Goniometria no exame, com o grau ideal já formatado. */
+/** Opções do campo Goniometria no exame (por região, com o grau ideal já formatado). */
 export async function listAllMovimentos() {
   await exigirSessao();
   const movimentos = await prisma.movimento.findMany({
-    orderBy: { nome: "asc" },
-    select: { id: true, nome: true, grauInicial: true, grauIdealMin: true, grauIdealMax: true },
+    select: {
+      id: true,
+      nome: true,
+      regiao: true,
+      grauInicial: true,
+      grauIdealMin: true,
+      grauIdealMax: true,
+    },
   });
-  return movimentos.map((m) => ({ id: m.id, nome: m.nome, grauIdeal: formatarGrauIdeal(m) }));
+  return ordenarPorRegiao(movimentos).map((m) => ({
+    id: m.id,
+    nome: m.nome,
+    regiao: m.regiao,
+    grauIdeal: formatarGrauIdeal(m),
+  }));
 }
 
 function lerFormulario(formData: FormData) {
   return movimentoSchema.safeParse({
     nome: formData.get("nome"),
+    regiao: formData.get("regiao"),
     grauInicial: formData.get("grauInicial"),
     grauIdealMin: formData.get("grauIdealMin"),
     grauIdealMax: formData.get("grauIdealMax"),
@@ -144,6 +157,8 @@ export async function importMovimentosCsv(
         where: { nome: registro.nome },
         create: registro,
         update: {
+          // Região só é sobrescrita se o CSV/nome indicou uma.
+          ...(registro.regiao ? { regiao: registro.regiao } : {}),
           grauInicial: registro.grauInicial,
           grauIdealMin: registro.grauIdealMin,
           grauIdealMax: registro.grauIdealMax,

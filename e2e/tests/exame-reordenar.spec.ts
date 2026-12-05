@@ -2,7 +2,9 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { nomeUnico } from "../fixtures/nomes";
 
 async function arrastar(page: Page, alca: Locator, alvo: Locator) {
-  await alca.scrollIntoViewIfNeeded();
+  // Centraliza a alça: `scrollIntoViewIfNeeded` rola o mínimo e pode deixá-la na borda
+  // de cima, embaixo do header fixo (o mouse pega o header) e com o destino fora da tela.
+  await alca.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const origem = await alca.boundingBox();
   const destino = await alvo.boundingBox();
   if (!origem || !destino) throw new Error("Alça ou destino fora da tela");
@@ -15,6 +17,10 @@ async function arrastar(page: Page, alca: Locator, alvo: Locator) {
     steps: 12,
   });
   await page.mouse.up();
+  // Depois de soltar, o PointerSensor do dnd-kit descarta qualquer clique por 50 ms
+  // (para o clique na alça não disparar nada) — sem esta pausa o próximo clique do
+  // teste, ex. "Adicionar seção", some.
+  await page.waitForTimeout(100);
 }
 
 const alcaColuna = (page: Page, nome: string) =>
@@ -33,13 +39,20 @@ async function valores(locator: Locator) {
     .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
 }
 
-const titulosColuna = (page: Page) => page.getByPlaceholder("Ex: Nome do membro");
+// O editor renderiza o layout de celular e o de desktop (um deles oculto por CSS):
+// sempre mirar o que está visível no viewport atual.
+const titulosColuna = (page: Page) =>
+  page.getByPlaceholder("Ex: Nome do membro").filter({ visible: true });
 const nomesSecao = (page: Page) => page.getByPlaceholder("Ex: Membros Superiores");
 
 async function preencherColunas(page: Page, nomes: string[]) {
   for (const [i, nome] of nomes.entries()) {
     if (i > 0) {
-      await page.getByRole("button", { name: "Adicionar coluna" }).last().click();
+      await page
+        .getByRole("button", { name: "Adicionar coluna" })
+        .filter({ visible: true })
+        .last()
+        .click();
     }
     await titulosColuna(page).last().fill(nome);
   }
@@ -115,9 +128,17 @@ test.describe("reordenar seções e colunas do exame arrastando", () => {
     await page.goto("/exames/novo");
     await preencherColunas(page, ["Peso", "Altura"]);
 
+    // Anúncio do leitor de tela do dnd-kit: só solta depois que o destino mudou.
+    // O KeyboardSensor só escuta as setas num setTimeout depois do Espaço que ativa o
+    // arraste — uma seta enviada antes disso se perde, então repete até o destino
+    // mudar (seta a mais na última posição não faz nada).
+    const anuncio = page.locator('[id^="DndLiveRegion"]').filter({ hasText: /Peso/ });
     await alcaColuna(page, "Peso").focus();
     await page.keyboard.press("Space");
-    await page.keyboard.press("ArrowDown");
+    await expect(async () => {
+      await page.keyboard.press("ArrowDown");
+      await expect(anuncio).toHaveText("Peso sobre a posição 2 de 2.", { timeout: 500 });
+    }).toPass();
     await page.keyboard.press("Space");
 
     await expect.poll(() => valores(titulosColuna(page))).toEqual(["Altura", "Peso"]);

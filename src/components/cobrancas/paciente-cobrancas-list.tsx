@@ -2,6 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection } from "@/components/collapsible-section";
 import { CobrancaRowActions } from "@/components/cobrancas/cobranca-row-actions";
+import { CobrancaDestaque } from "@/components/cobrancas/cobranca-destaque";
 import { formatarData, formatarMoeda } from "@/lib/format";
 import { montarMensagemCobranca } from "@/lib/whatsapp";
 import {
@@ -105,6 +106,7 @@ function GrupoCobrancas({
   statusBadge,
   defaultOpen = true,
   cobrancas,
+  destacarId,
   ...cardProps
 }: {
   titulo: string;
@@ -114,17 +116,21 @@ function GrupoCobrancas({
    * compacta e reduz o scroll até as cobranças avulsas. */
   defaultOpen?: boolean;
   cobrancas: Cobranca[];
+  /** Cobrança a destacar (vinda da URL); abre o grupo mesmo se estiver fechado. */
+  destacarId?: string | null;
   pacienteId: string;
   pacienteNome: string;
   pacienteContato: string | null;
   cnpjPix?: string | null;
   somenteLeitura?: boolean;
 }) {
+  const contemDestaque =
+    !!destacarId && cobrancas.some((c) => c.id === destacarId);
   const pagas = cobrancas.filter((c) => c.status === "PAGO").length;
 
   return (
     <CollapsibleSection
-      defaultOpen={defaultOpen}
+      defaultOpen={defaultOpen || contemDestaque}
       title={
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
@@ -149,9 +155,15 @@ function GrupoCobrancas({
       }
     >
       <div className="flex flex-col gap-3">
-        {cobrancas.map((cobranca) => (
-          <CobrancaCard key={cobranca.id} cobranca={cobranca} {...cardProps} />
-        ))}
+        {cobrancas.map((cobranca) =>
+          cobranca.id === destacarId ? (
+            <CobrancaDestaque key={cobranca.id}>
+              <CobrancaCard cobranca={cobranca} {...cardProps} />
+            </CobrancaDestaque>
+          ) : (
+            <CobrancaCard key={cobranca.id} cobranca={cobranca} {...cardProps} />
+          ),
+        )}
       </div>
     </CollapsibleSection>
   );
@@ -165,6 +177,7 @@ export function PacienteCobrancasList({
   atribuicoes = [],
   cnpjPix,
   somenteLeitura,
+  destacarId,
 }: {
   pacienteId: string;
   pacienteNome: string;
@@ -173,6 +186,8 @@ export function PacienteCobrancasList({
   atribuicoes?: Atribuicao[];
   cnpjPix?: string | null;
   somenteLeitura?: boolean;
+  /** Id da cobrança a destacar e rolar até ela (ex.: `?cobranca=` vindo do dashboard). */
+  destacarId?: string | null;
 }) {
   if (cobrancas.length === 0) {
     return (
@@ -190,6 +205,7 @@ export function PacienteCobrancasList({
     pacienteContato,
     cnpjPix,
     somenteLeitura,
+    destacarId,
   };
 
   const grupos = atribuicoes

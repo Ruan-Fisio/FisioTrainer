@@ -43,10 +43,12 @@ test.describe("pontuação por opção de múltipla escolha — cadastro e execu
     await page.getByRole("button", { name: "Adicionar coluna" }).last().click();
     await titulosColuna.last().fill("Total");
     await tiposColuna.last().selectOption("CALCULADO");
-    await page
-      .getByRole("button", { name: "Soma pontuações (exame)" })
-      .last()
-      .click();
+    // Variáveis e operadores ficam no modal do editor de fórmula.
+    await page.getByRole("button", { name: "Abrir editor" }).last().click();
+    const modal = page.getByRole("dialog");
+    await modal.getByRole("button", { name: "Soma pontuações", exact: true }).click();
+    await modal.getByRole("button", { name: "Aplicar" }).click();
+    await expect(modal).toHaveCount(0);
     await expect(
       page.getByPlaceholder("Ex: {Peso} / ({Altura} * {Altura})").last(),
     ).toHaveValue("{Soma pontuações}");
