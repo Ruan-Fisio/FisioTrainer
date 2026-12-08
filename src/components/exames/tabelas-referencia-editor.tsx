@@ -66,7 +66,7 @@ export function TabelasReferenciaEditor({
 }: {
   tabelas: TabelaReferencia[];
   onChange: (tabelas: TabelaReferencia[]) => void;
-  /** Títulos das colunas numéricas/calculadas do exame, sugeridos como chave de busca. */
+  /** Colunas numéricas/calculadas do exame (`Seção > Coluna`), sugeridas como chave de busca. */
   colunasNumericas: string[];
   /** Propaga `{Tabela.Saída}` renomeada para as fórmulas/condições do exame. */
   onRenomearReferencia: (antigo: string, novo: string) => void;

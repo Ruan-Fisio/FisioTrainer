@@ -50,7 +50,7 @@ test.describe("pontuação por opção de múltipla escolha — cadastro e execu
     await modal.getByRole("button", { name: "Aplicar" }).click();
     await expect(modal).toHaveCount(0);
     await expect(
-      page.getByPlaceholder("Ex: {Peso} / ({Altura} * {Altura})").last(),
+      page.getByPlaceholder("Ex: {Seção > Peso} / ({Seção > Altura} ^ 2)").last(),
     ).toHaveValue("{Soma pontuações}");
 
     await page.getByRole("button", { name: "Criar exame" }).click();

@@ -367,8 +367,8 @@ export function FormulaDialog({
                   onBlur={() => setForcado(false)}
                   placeholder={
                     modo === "condicao"
-                      ? "Ex: {IMC} < 18.5 && {Idade} > 18"
-                      : "Ex: SE({Sexo} == 1; {Peso} * 2; {Peso} * 3)"
+                      ? "Ex: {Seção > IMC} < 18.5 && {Idade} > 18"
+                      : "Ex: SE({Sexo} == 1; {Seção > Peso} * 2; {Seção > Peso} * 3)"
                   }
                   className="w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 font-mono text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                 />
@@ -485,7 +485,7 @@ export function FormulaDialog({
                 variant="ghost"
                 size="sm"
                 className="h-7 px-1.5 font-mono text-xs"
-                title="Intervalo (limites inclusivos) — ex: {IMC} entre 18.5 e 24.9"
+                title="Intervalo (limites inclusivos) — ex: {Seção > IMC} entre 18.5 e 24.9"
                 onClick={() => inserir(" entre  e ", 7)}
               >
                 entre

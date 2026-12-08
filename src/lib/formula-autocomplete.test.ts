@@ -108,3 +108,31 @@ describe("autocomplete de agregação", () => {
     expect(dentroDeAgregacao("média(", 6)).toBe(true);
   });
 });
+
+describe("sugestões de coluna com seção", () => {
+  const colunas: Sugestao[] = ["Antropometria > Peso", "Perimetria > Cintura", "Seção 2 > Valor", "Seção 1 > Valor"].map(
+    (nome) => ({ tipo: "coluna", rotulo: nome, insercao: `{${nome}}` }),
+  );
+
+  it("digitar o nome da coluna acha a referência completa (contém)", () => {
+    expect(filtrarSugestoes("pes", colunas).map((s) => s.rotulo)).toEqual(["Antropometria > Peso"]);
+    expect(filtrarSugestoes("valor", colunas).map((s) => s.rotulo)).toEqual([
+      "Seção 2 > Valor",
+      "Seção 1 > Valor",
+    ]);
+  });
+
+  it("digitar a seção filtra por ela (começa com)", () => {
+    expect(filtrarSugestoes("secao 1", colunas).map((s) => s.rotulo)).toEqual(["Seção 1 > Valor"]);
+  });
+
+  it("o token dentro de { inclui o > e o espaço já digitados", () => {
+    const texto = "{Seção 1 > Va";
+    const token = tokenNoCursor(texto, texto.length)!;
+    expect(token.prefixo).toBe("Seção 1 > Va");
+    expect(aplicarSugestao(texto, token, colunas[3])).toEqual({
+      texto: "{Seção 1 > Valor}",
+      cursor: 17,
+    });
+  });
+});

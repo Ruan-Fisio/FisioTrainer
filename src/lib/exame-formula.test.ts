@@ -5,9 +5,9 @@ import {
   calcularColunas,
   calcularColunasFormula,
   calcularLinhasRepetiveis,
+  chaveColuna,
   chaveLinha,
-  renomearEmAgregacoes,
-  renomearForaDeAgregacoes,
+  renomearColunaEmFormula,
   renomearSecaoEmFormula,
   extrairReferencias,
   expandirVariaveis,
@@ -17,8 +17,10 @@ import {
   normalizarTitulo,
   parseOpcoesCondicionais,
   renomearReferenciaFormula,
+  referenciaColuna,
   validarFormulasDoExame,
   type ColunaCalculo,
+  type EscopoRenomeacao,
   type ColunaValidavel,
   type DadosPacienteFormula,
   type VariavelExame,
@@ -1820,7 +1822,7 @@ describe("agregações (SOMA, MEDIA, MIN, MAX, CONTAGEM)", () => {
         id: "dobro",
         titulo: "Dobro",
         tipo: "CALCULADO",
-        formula: "{N} * {Fator}",
+        formula: "{S > N} * {S > Fator}",
         repetivel: true,
         campoId: "c",
         secao: "S",
@@ -1829,7 +1831,7 @@ describe("agregações (SOMA, MEDIA, MIN, MAX, CONTAGEM)", () => {
         id: "extra",
         titulo: "Dobro",
         tipo: "CALCULADO",
-        formula: "{Fator} + 1",
+        formula: "{S > Fator} + 1",
         repetivel: false,
         secao: "S",
       },
@@ -1858,7 +1860,7 @@ describe("agregações (SOMA, MEDIA, MIN, MAX, CONTAGEM)", () => {
         repetivel: false,
         secao: "S",
         opcoes: ["B"],
-        opcoesCondicionais: [{ opcao: "B", formula: "{N} > 0" }],
+        opcoesCondicionais: [{ opcao: "B", formula: "{S > N} > 0" }],
         pontuacoes: [{ opcao: "B", pontos: 7 }],
       },
     ];
@@ -1873,7 +1875,7 @@ describe("agregações (SOMA, MEDIA, MIN, MAX, CONTAGEM)", () => {
         id: "pct",
         titulo: "Pct",
         tipo: "CALCULADO",
-        formula: "{Valor} / SOMA({S > Valor}) * 100",
+        formula: "{S > Valor} / SOMA({S > Valor}) * 100",
         repetivel: true,
         campoId: "c",
         secao: "S",
@@ -1990,7 +1992,7 @@ describe("agregações (SOMA, MEDIA, MIN, MAX, CONTAGEM)", () => {
       expect(
         validarFormulasDoExame([
           calc("A", "SOMA({B})"),
-          calc("B", "{A} * 2", { repetivel: true, campoId: "c" }),
+          calc("B", "{Totais > A} * 2", { repetivel: true, campoId: "c" }),
         ]),
       ).toMatch(/ciclo/);
     });
@@ -2006,19 +2008,419 @@ describe("agregações (SOMA, MEDIA, MIN, MAX, CONTAGEM)", () => {
   });
 
   describe("renomear", () => {
-    it("renomeia coluna e seção dentro da agregação", () => {
-      expect(renomearReferenciaFormula("SOMA({S > Valor}) + {Valor}", "Valor", "Nota")).toBe(
-        "SOMA({S > Nota}) + {Nota}",
-      );
-      expect(renomearSecaoEmFormula("SOMA({S > Valor}) + {S}", "S", "Medidas")).toBe(
-        "SOMA({Medidas > Valor}) + {S}",
+    it("renomeia coluna da seção nas referências diretas e na agregação", () => {
+      expect(
+        renomearColunaEmFormula("SOMA({S > Valor}) + {S > Valor} + {Outra > Valor}", "S", "Valor", "Nota"),
+      ).toBe("SOMA({S > Nota}) + {S > Nota} + {Outra > Valor}");
+      expect(renomearColunaEmFormula("SOMA({Valor}) + {S>valor}", "s", "Valor", "Nota")).toBe(
+        "SOMA({Nota}) + {S > Nota}",
       );
     });
 
-    it("separa o que é agregação do que é referência direta", () => {
-      const formula = "SOMA({Valor}) + {Valor}";
-      expect(renomearEmAgregacoes(formula, "Valor", "Nota")).toBe("SOMA({Nota}) + {Valor}");
-      expect(renomearForaDeAgregacoes(formula, "Valor", "Nota")).toBe("SOMA({Valor}) + {Nota}");
+    it("respeita o escopo pedido (diretas, agregação da seção, do exame)", () => {
+      const formula = "SOMA({Valor}) + SOMA({S > Valor}) + {S > Valor}";
+      const so = (escopo: Partial<EscopoRenomeacao>) =>
+        renomearColunaEmFormula(formula, "S", "Valor", "Nota", {
+          diretas: false,
+          agregacaoDaSecao: false,
+          agregacaoDoExame: false,
+          ...escopo,
+        });
+      expect(so({ diretas: true })).toBe("SOMA({Valor}) + SOMA({S > Valor}) + {S > Nota}");
+      expect(so({ agregacaoDaSecao: true })).toBe("SOMA({Valor}) + SOMA({S > Nota}) + {S > Valor}");
+      expect(so({ agregacaoDoExame: true })).toBe("SOMA({Nota}) + SOMA({S > Valor}) + {S > Valor}");
+    });
+
+    it("renomeia a seção nas referências diretas e nas agregações", () => {
+      expect(
+        renomearSecaoEmFormula("SOMA({S > Valor}) + {S > Peso} + {S} + {Outra > Peso}", "S", "Medidas"),
+      ).toBe("SOMA({Medidas > Valor}) + {Medidas > Peso} + {S} + {Outra > Peso}");
+    });
+
+    it("renomeia a seção só para as colunas pedidas", () => {
+      expect(renomearSecaoEmFormula("{S > Peso} + {S > Altura}", "S", "Medidas", ["Peso"])).toBe(
+        "{Medidas > Peso} + {S > Altura}",
+      );
+    });
+
+    it("nome sem seção (variável) só troca o token exato", () => {
+      expect(renomearReferenciaFormula("{Valor} + {S > Valor} + SOMA({Valor})", "Valor", "Nota")).toBe(
+        "{Nota} + {S > Valor} + SOMA({Nota})",
+      );
+    });
+  });
+});
+
+describe("referência com seção ({Seção > Coluna})", () => {
+  const num = (id: string, secao: string, titulo: string, extra: Partial<ColunaCalculo> = {}): ColunaCalculo => ({
+    id,
+    titulo,
+    tipo: "NUMERO",
+    repetivel: false,
+    secao,
+    ...extra,
+  });
+  const calc = (
+    id: string,
+    secao: string,
+    titulo: string,
+    formula: string,
+    extra: Partial<ColunaCalculo> = {},
+  ): ColunaCalculo => ({ id, titulo, tipo: "CALCULADO", formula, repetivel: false, secao, ...extra });
+  const validavel = (c: ColunaCalculo): ColunaValidavel => {
+    const { id: _id, ...resto } = c;
+    void _id;
+    return resto;
+  };
+  const calcular = (
+    colunas: ColunaCalculo[],
+    valores: Record<string, string>,
+    paciente?: DadosPacienteFormula,
+    variaveis?: VariavelExame[],
+  ) => calcularColunas(colunas, (id) => valores[id], paciente, variaveis).calculados;
+
+  describe("chaves", () => {
+    it("normalizarTitulo ignora caixa e espaço em volta do >", () => {
+      expect(normalizarTitulo("  Seção 1>Valor ")).toBe("seção 1 > valor");
+      expect(normalizarTitulo("SEÇÃO 1   >   VALOR")).toBe("seção 1 > valor");
+      expect(normalizarTitulo("Peso")).toBe("peso");
+    });
+
+    it("chaveColuna junta seção e título; sem seção, só o título", () => {
+      expect(chaveColuna({ titulo: "Valor", secao: "Seção 1" })).toBe("seção 1 > valor");
+      expect(chaveColuna({ titulo: " Valor ", secao: " Seção 1 " })).toBe("seção 1 > valor");
+      expect(chaveColuna({ titulo: "Valor" })).toBe("valor");
+      expect(chaveColuna({ titulo: "  ", secao: "S" })).toBe("");
+    });
+
+    it("referenciaColuna escreve como se cita na fórmula", () => {
+      expect(referenciaColuna(" Seção 1 ", " Valor ")).toBe("Seção 1 > Valor");
+    });
+  });
+
+  describe("cálculo", () => {
+    const COLUNAS = [
+      num("v1", "Seção 1", "Valor"),
+      num("v2", "Seção 2", "Valor"),
+      calc("d1", "Seção 1", "Dobro", "{Seção 1 > Valor} * 2"),
+      calc("d2", "Seção 2", "Dobro", "{Seção 2 > Valor} * 2"),
+      calc("t", "Resumo", "Total", "{Seção 1 > Dobro} + {Seção 2 > Dobro}"),
+    ];
+
+    it("colunas homônimas em seções diferentes valem separadamente", () => {
+      const r = calcular(COLUNAS, { v1: "1", v2: "10" });
+      expect(r.get("d1")).toEqual({ valor: 2 });
+      expect(r.get("d2")).toEqual({ valor: 20 });
+      expect(r.get("t")).toEqual({ valor: 22 });
+    });
+
+    it("aceita qualquer caixa e espaço na referência, misturados na mesma fórmula", () => {
+      const colunas = [
+        num("v1", "Seção 1", "Valor"),
+        calc("x", "Seção 1", "X", "{seção 1>valor} + {SEÇÃO 1 > VALOR} + { Seção 1  >  Valor }"),
+      ];
+      expect(calcular(colunas, { v1: "2" }).get("x")).toEqual({ valor: 6 });
+    });
+
+    it("ordem não importa entre seções (resolve sob demanda)", () => {
+      const colunas = [
+        calc("a", "Seção 1", "A", "{Seção 2 > B} + 1"),
+        calc("b", "Seção 2", "B", "{Seção 3 > C} * 2"),
+        num("c", "Seção 3", "C"),
+      ];
+      expect(calcular(colunas, { c: "5" }).get("a")).toEqual({ valor: 11 });
+    });
+
+    it("referência sem seção não acha a coluna (precisa citar a seção)", () => {
+      const colunas = [num("v1", "Seção 1", "Valor"), calc("x", "Seção 1", "X", "{Valor} * 2")];
+      expect(calcular(colunas, { v1: "2" }).get("x")).toEqual({
+        erro: "Preencha Valor para calcular",
+      });
+    });
+
+    it("'Preencha' mostra o título; com homônima em outra seção, a seção entre parênteses", () => {
+      const r = calcular(COLUNAS, {});
+      expect(r.get("d1")).toEqual({ erro: "Preencha Valor (Seção 1) para calcular" });
+      const unica = [num("p", "Antropometria", "Peso"), calc("x", "Antropometria", "X", "{Antropometria > Peso} * 2")];
+      expect(calcular(unica, {}).get("x")).toEqual({ erro: "Preencha Peso para calcular" });
+    });
+
+    it("coluna chamada Idade não esconde mais o {Idade} do paciente", () => {
+      const colunas = [
+        num("i", "Dados", "Idade"),
+        calc("p", "Dados", "Do paciente", "{Idade}"),
+        calc("c", "Dados", "Da coluna", "{Dados > Idade}"),
+      ];
+      const r = calcular(colunas, { i: "99" }, { idade: 30 });
+      expect(r.get("p")).toEqual({ valor: 30 });
+      expect(r.get("c")).toEqual({ valor: 99 });
+      expect(calcular(colunas, { i: "99" }, {}).get("p")).toEqual({
+        erro: "Preencha a data de nascimento do paciente para calcular",
+      });
+    });
+
+    it("coluna chamada 'Soma pontuações' não esconde a soma global", () => {
+      const colunas: ColunaCalculo[] = [
+        {
+          id: "q",
+          titulo: "Q",
+          tipo: "MULTIPLA_ESCOLHA",
+          repetivel: false,
+          secao: "S",
+          opcoes: ["A", "B"],
+          pontuacoes: [
+            { opcao: "A", pontos: 3 },
+            { opcao: "B", pontos: 5 },
+          ],
+        },
+        num("sp", "S", "Soma pontuações"),
+        calc("g", "S", "Global", "{Soma pontuações}"),
+        calc("c", "S", "Coluna", "{S > Soma pontuações}"),
+        calc("p", "S", "Ponto", "{S > Q} * 10"),
+      ];
+      const r = calcular(colunas, { q: "B", sp: "100" });
+      expect(r.get("g")).toEqual({ valor: 5 });
+      expect(r.get("c")).toEqual({ valor: 100 });
+      expect(r.get("p")).toEqual({ valor: 50 });
+    });
+
+    it("variável pode ter o mesmo nome de um título de coluna (a coluna tem seção)", () => {
+      const colunas = [num("p", "S", "Peso"), calc("x", "S", "X", "{Peso} + {S > Peso}")];
+      const r = calcular(colunas, { p: "70" }, undefined, [{ nome: "Peso", formula: "1" }]);
+      expect(r.get("x")).toEqual({ valor: 71 });
+    });
+
+    it("variável e tabela citam colunas com seção", () => {
+      const colunas = [
+        num("a", "Dobras", "Tríceps"),
+        num("b", "Dobras", "Bíceps"),
+        calc("x", "Resumo", "Soma", "{Soma dobras} * 2"),
+      ];
+      const variaveis = [{ nome: "Soma dobras", formula: "{Dobras > Tríceps} + {Dobras > Bíceps}" }];
+      expect(calcular(colunas, { a: "1", b: "2" }, undefined, variaveis).get("x")).toEqual({ valor: 6 });
+    });
+
+    it("condição de opção automática cita coluna com seção", () => {
+      const colunas: ColunaCalculo[] = [
+        num("imc1", "Antes", "IMC"),
+        num("imc2", "Depois", "IMC"),
+        {
+          id: "cls",
+          titulo: "Classe",
+          tipo: "MULTIPLA_ESCOLHA",
+          repetivel: false,
+          secao: "Depois",
+          opcoes: ["Baixo", "Alto"],
+          opcoesCondicionais: [
+            { opcao: "Baixo", formula: "{Depois > IMC} < 20" },
+            { opcao: "Alto", formula: "{Depois > IMC} >= 20" },
+          ],
+        },
+      ];
+      const r = calcularColunas(colunas, (id) => ({ imc1: "30", imc2: "18" })[id]);
+      expect(r.opcoesAutomaticas.get("cls")?.selecionadas).toEqual(["Baixo"]);
+    });
+
+    it("seção com > no nome funciona (a chave normaliza todos os >)", () => {
+      const colunas = [num("v", "A > B", "Valor"), calc("x", "S", "X", "{A>B>Valor} + 1")];
+      expect(calcular(colunas, { v: "1" }).get("x")).toEqual({ valor: 2 });
+    });
+  });
+
+  describe("campo com múltiplas entradas", () => {
+    const COLUNAS: ColunaCalculo[] = [
+      num("ex", "Força", "Carga"),
+      num("outra", "Outra", "Carga"),
+      num("en", "Força", "Carga", { repetivel: true, campoId: "serie" }),
+      calc("vol", "Força", "Volume", "{Força > Carga} * {Outra > Carga}", {
+        repetivel: true,
+        campoId: "serie",
+      }),
+      calc("geral", "Força", "Geral", "{Força > Carga} * 1"),
+    ];
+    const valores: Record<string, string> = { ex: "100", outra: "2", "en::0": "3", "en::1": "" };
+
+    function porLinha() {
+      const fonte = {
+        linhasDoCampo: () => [0, 1],
+        valor: (id: string, linha: number) => valores[chaveLinha(id, linha)],
+      };
+      const exame = calcularColunas(COLUNAS, (id) => valores[id], null, undefined, fonte);
+      return {
+        exame: exame.calculados,
+        linhas: calcularLinhasRepetiveis(COLUNAS, fonte.linhasDoCampo, fonte.valor, exame.valoresDoExame)
+          .calculados,
+      };
+    }
+
+    it("na entrada, a coluna dela vence a do exame com a mesma referência — mesmo vazia", () => {
+      const { exame, linhas } = porLinha();
+      expect(linhas.get("vol::0")).toEqual({ valor: 6 });
+      // Na entrada o rótulo fala das colunas dela: "Carga" é a da própria linha.
+      expect(linhas.get("vol::1")).toEqual({ erro: "Preencha Carga para calcular" });
+      expect(exame.get("geral")).toEqual({ valor: 100 });
+    });
+
+    it("validação: coluna da entrada não é citável de fora do campo", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("en", "Força", "Reps", { repetivel: true, campoId: "serie" })),
+          validavel(calc("x", "Força", "X", "{Força > Reps} * 2")),
+        ]),
+      ).toMatch(/não existe neste exame/);
+    });
+
+    it("validação: as colunas do exemplo são válidas", () => {
+      expect(validarFormulasDoExame(COLUNAS.map(validavel))).toBeNull();
+    });
+  });
+
+  describe("validação", () => {
+    it("aceita colunas homônimas em seções diferentes", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("a", "Seção 1", "Valor")),
+          validavel(num("b", "Seção 2", "Valor")),
+          validavel(calc("c", "Seção 2", "Total", "{Seção 1 > Valor} + {Seção 2 > Valor}")),
+        ]),
+      ).toBeNull();
+    });
+
+    it("barra coluna numérica repetida na mesma seção, dizendo a seção", () => {
+      const erro = validarFormulasDoExameDetalhado([
+        validavel(num("a", "Seção 1", "Valor")),
+        validavel(num("b", "Seção 1", "valor ")),
+      ]);
+      expect(erro?.colunaIndex).toBe(1);
+      expect(erro?.mensagem).toMatch(/A seção "Seção 1" já tem uma coluna numérica chamada "valor"/);
+    });
+
+    it("barra seções homônimas com a mesma coluna (a referência seria ambígua)", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("a", "Seção 1", "Valor")),
+          validavel(num("b", "seção 1", "Valor")),
+        ]),
+      ).toMatch(/renomeie uma delas/);
+    });
+
+    it("não barra repetido que não é numérico (texto) nem repetido em campos repetíveis sem fórmula", () => {
+      expect(
+        validarFormulasDoExame([
+          { titulo: "Obs", tipo: "TEXTO", repetivel: false, secao: "S" },
+          { titulo: "Obs", tipo: "TEXTO", repetivel: false, secao: "S" },
+          { titulo: "N", tipo: "NUMERO", repetivel: true, campoId: "x", secao: "S" },
+          { titulo: "N", tipo: "NUMERO", repetivel: true, campoId: "x", secao: "S" },
+        ]),
+      ).toBeNull();
+    });
+
+    it("referência no formato antigo (sem seção) explica como escrever", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("p", "Antropometria", "Peso")),
+          validavel(calc("x", "Resumo", "X", "{Peso} * 2")),
+        ]),
+      ).toBe(
+        'A fórmula da coluna "X" referencia "Peso", que não existe neste exame — cite a seção junto: {Antropometria > Peso}',
+      );
+    });
+
+    it("sugere todas as seções quando o título existe em mais de uma", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("a", "Seção 1", "Valor")),
+          validavel(num("b", "Seção 2", "Valor")),
+          validavel(calc("x", "Seção 2", "X", "{Valor} * 2")),
+        ]),
+      ).toMatch(/\{Seção 1 > Valor\} ou \{Seção 2 > Valor\}/);
+    });
+
+    it("condição no formato antigo também sugere a seção", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("imc", "Antropometria", "IMC")),
+          {
+            titulo: "Classe",
+            tipo: "MULTIPLA_ESCOLHA",
+            repetivel: false,
+            secao: "Antropometria",
+            opcoes: ["A"],
+            opcoesCondicionais: [{ opcao: "A", formula: "{IMC} > 1" }],
+          },
+        ]),
+      ).toMatch(/cite a seção junto: \{Antropometria > IMC\}/);
+    });
+
+    it("variável no formato antigo sugere a seção", () => {
+      expect(
+        validarFormulasDoExame(
+          [validavel(num("p", "Antropometria", "Peso"))],
+          [{ nome: "V", formula: "{Peso} * 2" }],
+        ),
+      ).toBe(
+        'A variável "V" referencia "Peso", que não existe — cite a seção junto: {Antropometria > Peso}',
+      );
+    });
+
+    it("seção errada não existe (sem sugestão, já cita uma seção)", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("p", "Antropometria", "Peso")),
+          validavel(calc("x", "Resumo", "X", "{Perimetria > Peso} * 2")),
+        ]),
+      ).toMatch(/referencia "Perimetria > Peso", que não existe neste exame \(colunas de campos/);
+    });
+
+    it("coluna referenciando a si mesma pela seção é barrada", () => {
+      expect(
+        validarFormulasDoExame([validavel(calc("x", "S", "X", "{S > X} + 1"))]),
+      ).toMatch(/não pode referenciar ela mesma/);
+    });
+
+    it("coluna pode citar homônima de outra seção (não é ela mesma)", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("a", "Antes", "Valor")),
+          validavel(calc("b", "Depois", "Valor", "{Antes > Valor} + 1")),
+        ]),
+      ).toBeNull();
+    });
+
+    it("ciclo entre seções é barrado", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(calc("a", "Seção 1", "A", "{Seção 2 > B} + 1")),
+          validavel(calc("b", "Seção 2", "B", "{Seção 1 > A} + 1")),
+        ]),
+      ).toMatch(/ciclo/);
+    });
+
+    it("mesmo título em duas seções não é ciclo", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("a", "Seção 1", "X")),
+          validavel(calc("b", "Seção 2", "X", "{Seção 1 > X} + 1")),
+          validavel(calc("c", "Seção 3", "X", "{Seção 2 > X} + 1")),
+        ]),
+      ).toBeNull();
+    });
+
+    it("variável com nome igual ao título de coluna é aceita; igual à referência completa não", () => {
+      const colunas = [validavel(num("p", "S", "Peso"))];
+      expect(validarFormulasDoExame(colunas, [{ nome: "Peso", formula: "{S > Peso}" }])).toBeNull();
+      expect(validarFormulasDoExame(colunas, [{ nome: "S > Peso", formula: "1" }])).toMatch(
+        /já é o nome de uma coluna/,
+      );
+    });
+
+    it("{Idade} vale mesmo com coluna Idade no exame", () => {
+      expect(
+        validarFormulasDoExame([
+          validavel(num("i", "Dados", "Idade")),
+          validavel(calc("x", "Dados", "X", "{Idade} + {Dados > Idade}")),
+        ]),
+      ).toBeNull();
     });
   });
 });

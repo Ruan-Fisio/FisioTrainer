@@ -225,3 +225,63 @@ describe("grade de edição / colar de planilha", () => {
     expect(r.linhas[0]).toEqual(flex.linhas[0]);
   });
 });
+
+describe("chave de busca com seção ({Seção > Coluna})", () => {
+  const tabela: TabelaReferencia = {
+    nome: "Ref",
+    chaves: ["Teste > Medida", "Sexo"],
+    saidas: ["Corte"],
+    linhas: [
+      { faixas: [faixa("0", "10"), faixa("", "")], valores: ["3"] },
+      { faixas: [faixa("10", ""), faixa("1", "1")], valores: ["50"] },
+    ],
+  };
+  const colunas: ColunaCalculo[] = [
+    { id: "m1", titulo: "Medida", tipo: "NUMERO", repetivel: false, secao: "Teste" },
+    { id: "m2", titulo: "Medida", tipo: "NUMERO", repetivel: false, secao: "Outro" },
+    {
+      id: "r",
+      titulo: "Resultado",
+      tipo: "CALCULADO",
+      formula: "{Ref.Corte}",
+      repetivel: false,
+      secao: "Teste",
+    },
+  ];
+
+  it("busca pela coluna da seção citada, não pela homônima de outra seção", () => {
+    const variaveis = variaveisComTabelas([], [tabela]);
+    const calcular = (m1: string, m2: string) =>
+      calcularColunas(colunas, (id) => ({ m1, m2 })[id], { sexo: "MASCULINO" }, variaveis).calculados.get(
+        "r",
+      );
+    expect(calcular("5", "50")).toEqual({ valor: 3 });
+    expect(calcular("50", "5")).toEqual({ valor: 50 });
+  });
+
+  it("valida: chave com seção existente passa; sem seção, não existe", () => {
+    const validaveis = colunas.map(({ id: _id, ...c }) => {
+      void _id;
+      return c;
+    });
+    expect(validarFormulasDoExame(validaveis, compilarTabelas([tabela]))).toBeNull();
+    expect(
+      validarFormulasDoExame(validaveis, compilarTabelas([{ ...tabela, chaves: ["Medida", "Sexo"] }])),
+    ).toMatch(/cite a seção junto/);
+  });
+
+  it("renomearChaveTabelas casa a referência sem ligar para espaço/caixa em volta do >", () => {
+    expect(renomearChaveTabelas([tabela], "teste>medida", "Teste > Altura")[0].chaves).toEqual([
+      "Teste > Altura",
+      "Sexo",
+    ]);
+  });
+
+  it("coluna chamada Sexo numa seção não vira a chave especial de sexo", () => {
+    expect(colunasDaGrade({ chaves: ["Dados > Sexo"], saidas: [] })[0]).toEqual({
+      tipo: "faixa",
+      chave: 0,
+      lado: "min",
+    });
+  });
+});

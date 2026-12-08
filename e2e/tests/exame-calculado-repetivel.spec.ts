@@ -24,7 +24,7 @@ test.describe("coluna calculada em campo com múltiplas entradas", () => {
     await page.getByRole("button", { name: "Adicionar coluna" }).last().click();
     await titulosColuna.last().fill("Volume");
     await tiposColuna.last().selectOption("CALCULADO");
-    await page.getByPlaceholder("Ex: {Peso} / ({Altura} * {Altura})").last().fill("{Carga} * 2");
+    await page.getByPlaceholder("Ex: {Seção > Peso} / ({Seção > Altura} ^ 2)").last().fill("{Séries > Carga} * 2");
 
     await page.getByRole("button", { name: "Criar exame" }).click();
     await expect(page.getByText("Exame criado com sucesso.")).toBeVisible();

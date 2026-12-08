@@ -43,9 +43,10 @@ import {
   type ExameDraft,
   alvosDeAgregacao,
   colunasReferenciaveis,
-  renomearColunaNasVariaveis,
-  renomearReferenciaEmSecoes,
-  renomearSecaoNasFormulas,
+  chavesDeTabelaDisponiveis,
+  renomearColunaNoExame,
+  renomearSecaoNoExame,
+  renomearVariavelEmSecoes,
   type SecaoDraft,
   type TipoColunaDraft,
 } from "@/lib/exame-draft";
@@ -73,7 +74,6 @@ import {
 } from "@/components/exames/tabelas-referencia-editor";
 import {
   compilarTabelas,
-  renomearChaveTabelas,
   type TabelaReferencia,
 } from "@/lib/tabela-referencia";
 import { CorOpcaoSelect } from "@/components/exames/cor-opcao-select";
@@ -159,8 +159,8 @@ function FormulaEditor({
             placeholder={
               placeholder ??
               (incluirComparadores
-                ? "Ex: {IMC} < 18.5"
-                : "Ex: {Peso} / ({Altura} * {Altura})")
+                ? "Ex: {Seção > IMC} < 18.5"
+                : "Ex: {Seção > Peso} / ({Seção > Altura} ^ 2)")
             }
             className={selectClassName() + " font-mono"}
           />
@@ -793,7 +793,7 @@ function SecaoCard({
                               variaveis={variaveis}
                               onVariaveisChange={onVariaveisChange}
                               onRenomearVariavel={onRenomearVariavel}
-                              placeholder={`Condição para marcar "${opcao || `Opção ${opcaoIndex + 1}`}" — ex: {IMC} < 18.5`}
+                              placeholder={`Condição para marcar "${opcao || `Opção ${opcaoIndex + 1}`}" — ex: {Seção > IMC} < 18.5`}
                             />
                           )}
                         </div>
@@ -1096,7 +1096,7 @@ export function ExameForm({
   const variaveisTabelas = compilarTabelas(tabelas);
 
   function renomearVariavelNasColunas(antigo: string, novo: string) {
-    setSecoes((prev) => renomearReferenciaEmSecoes(prev, antigo, novo));
+    setSecoes((prev) => renomearVariavelEmSecoes(prev, antigo, novo));
   }
   const [secoes, setSecoes] = useState<SecaoDraft[]>(
     defaultValues?.secoes && defaultValues.secoes.length > 0
@@ -1215,7 +1215,8 @@ export function ExameForm({
     const atualizar = (lista: SecaoDraft[]) =>
       lista.map((secao, i) => (i === index ? { ...secao, ...patch } : secao));
 
-    // As agregações `SOMA({Seção > Coluna})` acompanham a renomeação da seção.
+    // As referências `{Seção > Coluna}` (diretas, agregações, variáveis e chaves
+    // de tabela) acompanham a renomeação da seção.
     const nomeAnterior = secoes[index]?.nome ?? "";
     const nomeNovo = patch.nome ?? "";
     if (
@@ -1223,11 +1224,21 @@ export function ExameForm({
       nomeAnterior.trim() &&
       normalizarTitulo(nomeNovo) !== normalizarTitulo(nomeAnterior)
     ) {
-      setVariaveis(
-        renomearSecaoNasFormulas(atualizar(secoes), variaveis, nomeAnterior, nomeNovo).variaveis,
+      const renomeado = renomearSecaoNoExame(
+        { secoes: atualizar(secoes), variaveis, tabelas },
+        index,
+        nomeAnterior,
+        nomeNovo,
       );
+      setVariaveis(renomeado.variaveis);
+      setTabelas(renomeado.tabelas);
       setSecoes((prev) =>
-        renomearSecaoNasFormulas(atualizar(prev), [], nomeAnterior, nomeNovo).secoes,
+        renomearSecaoNoExame(
+          { secoes: atualizar(prev), variaveis: [], tabelas: [] },
+          index,
+          nomeAnterior,
+          nomeNovo,
+        ).secoes,
       );
       return;
     }
@@ -1359,31 +1370,41 @@ export function ExameForm({
     colunaIndex: number,
     patch: Partial<ColunaDraft>,
   ) {
-    // Chave de busca de uma tabela acompanha a renomeação da coluna.
+    // Variáveis e chaves de tabela acompanham a renomeação da coluna.
     const tituloAnterior = secoes[secaoIndex]?.campos[campoIndex]?.colunas[colunaIndex]?.titulo;
-    if (
-      typeof patch.titulo === "string" &&
-      tituloAnterior &&
-      !secoes[secaoIndex]?.campos[campoIndex]?.repetivel &&
-      patch.titulo.trim() &&
-      normalizarTitulo(patch.titulo) !== normalizarTitulo(tituloAnterior)
-    ) {
-      const novoTitulo = patch.titulo;
-      setTabelas((prev) => renomearChaveTabelas(prev, tituloAnterior, novoTitulo));
-    }
-    if (
-      typeof patch.titulo === "string" &&
-      tituloAnterior &&
-      patch.titulo.trim() &&
-      normalizarTitulo(patch.titulo) !== normalizarTitulo(tituloAnterior)
-    ) {
-      setVariaveis(
-        renomearColunaNasVariaveis(secoes, variaveis, tituloAnterior, patch.titulo, {
-          secaoIndex,
-          campoIndex,
-          colunaIndex,
-        }),
+    const origem = { secaoIndex, campoIndex, colunaIndex };
+    const comTitulo = (lista: SecaoDraft[], titulo: string) =>
+      lista.map((secao, si) =>
+        si !== secaoIndex
+          ? secao
+          : {
+              ...secao,
+              campos: secao.campos.map((campo, ci) =>
+                ci !== campoIndex
+                  ? campo
+                  : {
+                      ...campo,
+                      colunas: campo.colunas.map((coluna, coi) =>
+                        coi === colunaIndex ? { ...coluna, titulo } : coluna,
+                      ),
+                    },
+              ),
+            },
       );
+    if (
+      typeof patch.titulo === "string" &&
+      tituloAnterior &&
+      patch.titulo.trim() &&
+      normalizarTitulo(patch.titulo) !== normalizarTitulo(tituloAnterior)
+    ) {
+      const renomeado = renomearColunaNoExame(
+        { secoes: comTitulo(secoes, patch.titulo), variaveis, tabelas },
+        origem,
+        tituloAnterior,
+        patch.titulo,
+      );
+      setVariaveis(renomeado.variaveis);
+      setTabelas(renomeado.tabelas);
     }
 
     setSecoes((prev) => {
@@ -1419,10 +1440,12 @@ export function ExameForm({
         patch.titulo.trim() &&
         normalizarTitulo(patch.titulo) !== normalizarTitulo(tituloAntigo)
       ) {
-        return renomearReferenciaEmSecoes(proximo, tituloAntigo, patch.titulo, {
-          secaoIndex,
-          campoIndex,
-        });
+        return renomearColunaNoExame(
+          { secoes: proximo, variaveis: [], tabelas: [] },
+          origem,
+          tituloAntigo,
+          patch.titulo,
+        ).secoes;
       }
 
       return proximo;
@@ -1721,15 +1744,7 @@ export function ExameForm({
   }
 
   const alvosAgregacao = alvosDeAgregacao(secoes);
-  const colunasNumericas = secoes.flatMap((secao) =>
-    secao.campos
-      .filter((campo) => !campo.repetivel)
-      .flatMap((campo) =>
-        campo.colunas
-          .filter((c) => (c.tipo === "NUMERO" || c.tipo === "CALCULADO") && c.titulo.trim())
-          .map((c) => c.titulo.trim()),
-      ),
-  );
+  const colunasNumericas = chavesDeTabelaDisponiveis(secoes);
 
   const passoClamped = Math.min(passoAtual, secoes.length - 1);
   const secaoAtualMobile = secoes[passoClamped];

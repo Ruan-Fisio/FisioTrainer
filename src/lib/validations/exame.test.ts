@@ -38,7 +38,7 @@ describe("exameSchema — opções automáticas de MULTIPLA_ESCOLHA", () => {
       opcoes: ["Baixo peso", "Normal"],
       multiplaSelecao: false,
       opcoesCondicionais: [
-        { opcao: "Baixo peso", formula: "{IMC} < 18.5" },
+        { opcao: "Baixo peso", formula: "{Seção 1 > IMC} < 18.5" },
         { opcao: "Normal", formula: "" },
       ],
     });
@@ -59,8 +59,8 @@ describe("exameSchema — opções automáticas de MULTIPLA_ESCOLHA", () => {
       opcoes: ["Baixo peso", "Normal"],
       multiplaSelecao: false,
       opcoesCondicionais: [
-        { opcao: "Baixo peso", formula: "{IMC} < 18.5" },
-        { opcao: "Normal", formula: "{IMC} >= 18.5" },
+        { opcao: "Baixo peso", formula: "{Seção 1 > IMC} < 18.5" },
+        { opcao: "Normal", formula: "{Seção 1 > IMC} >= 18.5" },
       ],
     });
 
@@ -74,7 +74,7 @@ describe("exameSchema — opções automáticas de MULTIPLA_ESCOLHA", () => {
       tipo: "MULTIPLA_ESCOLHA",
       opcoes: ["Baixo peso", "Normal", "Sobrepeso"],
       multiplaSelecao: false,
-      opcoesCondicionais: [{ opcao: "Baixo peso", formula: "{IMC} < 18.5" }],
+      opcoesCondicionais: [{ opcao: "Baixo peso", formula: "{Seção 1 > IMC} < 18.5" }],
     });
 
     const parsed = exameSchema.safeParse(exame);
@@ -113,8 +113,8 @@ describe("exameSchema — tabelas de referência", () => {
     tipo: "MULTIPLA_ESCOLHA" as const,
     opcoes: ["Fraco", "Forte"],
     opcoesCondicionais: [
-      { opcao: "Fraco", formula: "{IMC} <= {Ref.Limite}" },
-      { opcao: "Forte", formula: "{IMC} > {Ref.Limite}" },
+      { opcao: "Fraco", formula: "{Seção 1 > IMC} <= {Ref.Limite}" },
+      { opcao: "Forte", formula: "{Seção 1 > IMC} > {Ref.Limite}" },
     ],
   };
   const tabela = {

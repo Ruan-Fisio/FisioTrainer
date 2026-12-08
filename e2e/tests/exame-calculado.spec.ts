@@ -9,7 +9,7 @@ test.describe("coluna calculada (fórmula) — cadastro e execução", () => {
     const nomeExame = nomeUnico("Exame Calculado");
 
     // Cadastra o exame com 3 colunas no mesmo campo: Peso e Altura (Número) e
-    // IMC (Calculado), referenciando as duas pelo nome.
+    // IMC (Calculado), referenciando as duas com a seção ({Dados > Peso}).
     await page.goto("/exames/novo");
     await page.getByLabel("Nome do exame").fill(nomeExame);
     await page.getByPlaceholder("Ex: Membros Superiores").last().fill("Dados");
@@ -31,17 +31,17 @@ test.describe("coluna calculada (fórmula) — cadastro e execução", () => {
     await tiposColuna.last().selectOption("CALCULADO");
 
     const formula = page
-      .getByPlaceholder("Ex: {Peso} / ({Altura} * {Altura})")
+      .getByPlaceholder("Ex: {Seção > Peso} / ({Seção > Altura} ^ 2)")
       .last();
     await expect(formula).toBeVisible();
 
     // Os botões com o nome das colunas ficam no modal do editor.
     await page.getByRole("button", { name: "Abrir editor" }).last().click();
     const modal = page.getByRole("dialog");
-    await expect(modal.getByRole("button", { name: "Peso", exact: true })).toBeVisible();
-    await expect(modal.getByRole("button", { name: "Altura", exact: true })).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Dados > Peso", exact: true })).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Dados > Altura", exact: true })).toBeVisible();
     await modal.getByRole("button", { name: "Cancelar" }).click();
-    await formula.fill("{Peso}/({Altura}*{Altura})");
+    await formula.fill("{Dados > Peso}/({Dados > Altura}*{Dados > Altura})");
 
     await page.getByRole("button", { name: "Criar exame" }).click();
     await expect(page.getByText("Exame criado com sucesso.")).toBeVisible();

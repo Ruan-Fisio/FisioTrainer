@@ -181,6 +181,7 @@ test.describe("reordenar seções e colunas do exame arrastando", () => {
 test.describe("fórmula compacta no cadastro do exame", () => {
   test("coluna calculada mostra só a fórmula; o resto fica no modal", async ({ page }) => {
     await page.goto("/exames/novo");
+    await page.getByPlaceholder("Ex: Membros Superiores").filter({ visible: true }).last().fill("Dados");
     await preencherColunas(page, ["Peso"]);
     await page
       .locator("select")
@@ -202,7 +203,7 @@ test.describe("fórmula compacta no cadastro do exame", () => {
     await expect(formula).toBeVisible();
 
     // Nada de botões de coluna, operador ou função soltos na tela.
-    for (const nome of ["Peso", "SE", "ABS", "Idade (paciente)"]) {
+    for (const nome of ["Dados > Peso", "SE", "ABS", "Idade (paciente)"]) {
       await expect(
         page.getByRole("button", { name: nome, exact: true }).filter({ visible: true }),
       ).toHaveCount(0);
@@ -210,13 +211,13 @@ test.describe("fórmula compacta no cadastro do exame", () => {
 
     await page.getByRole("button", { name: "Abrir editor" }).filter({ visible: true }).click();
     const modal = page.getByRole("dialog");
-    for (const nome of ["Peso", "SE", "ABS", "Idade"]) {
+    for (const nome of ["Dados > Peso", "SE", "ABS", "Idade"]) {
       await expect(modal.getByRole("button", { name: nome, exact: true })).toBeVisible();
     }
-    await modal.getByRole("button", { name: "Peso", exact: true }).click();
+    await modal.getByRole("button", { name: "Dados > Peso", exact: true }).click();
     await modal.getByRole("button", { name: "Aplicar" }).click();
     await expect(modal).toHaveCount(0);
-    await expect(formula).toHaveValue("{Peso}");
+    await expect(formula).toHaveValue("{Dados > Peso}");
 
     // Referência inexistente continua avisando fora do modal.
     await formula.fill("{Inexistente} * 2");

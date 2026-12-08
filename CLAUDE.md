@@ -65,6 +65,7 @@ Este `CLAUDE.md` é só um **índice + regras críticas** (mantê-lo em ~100 lin
 - Profissional de Fisio/EF é filtrado por `User.atendeFisioterapia/atendeEducacaoFisica` — validar também no server.
 - `/agenda` é **só visualização**; criar/remarcar/alterar acontece na aba Agendamentos do paciente ou no dashboard.
 - Edição de modelo de exame é **em tempo real** (autosave 10s + merge de três vias, sem botão Salvar): mudou o formato do exame → atualizar `exame-draft.ts` e `exame-merge.ts` (ver `docs/exames.md`).
+- Fórmula de exame cita coluna como `{Seção > Coluna}` (nome único por seção); todo ponto que monta colunas para o motor passa `secao: secao.nome` (ver `docs/exames.md`).
 - Exames: nunca `split(",")`/`join(",")` em MULTIPLA_ESCOLHA (usar `src/lib/multipla-escolha.ts`); CALCULADO nunca é gravado, sempre recalculado (`src/lib/exame-formula.ts`).
 - Plano: nota fiscal sempre inclusa; mensal nunca parcela (exceto estendido em plano híbrido); trimestral até 3x.
 - Paciente nunca é apagado: exclusão é lógica (`excluidoEm`). Listagem geral nova filtra com `PACIENTE_ATIVO` (ver `docs/ops.md`).

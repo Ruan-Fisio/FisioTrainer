@@ -25,7 +25,8 @@ export type TabelaReferencia = {
    * gravadas antes dele ganham um id derivado do nome — ver `idTabela`. */
   id?: string;
   nome: string;
-  /** Variáveis de busca: `Idade`, `Sexo` ou o título de uma coluna numérica/calculada. */
+  /** Variáveis de busca: `Idade`, `Sexo` ou uma coluna numérica/calculada citada como
+   * `Seção > Coluna` (a mesma referência das fórmulas). */
   chaves: string[];
   saidas: string[];
   linhas: LinhaTabela[];
@@ -277,7 +278,8 @@ export function colarNaTabela(
   return { ...tabela, linhas };
 }
 
-/** Renomeia uma chave de busca (coluna renomeada no cadastro) em todas as tabelas. */
+/** Renomeia uma chave de busca (`Seção > Coluna` de coluna ou seção renomeada no
+ * cadastro) em todas as tabelas. */
 export function renomearChaveTabelas(
   tabelas: TabelaReferencia[],
   antigo: string,

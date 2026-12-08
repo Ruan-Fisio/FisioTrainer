@@ -6,17 +6,22 @@ import { coresPersistidasParaAlinhar } from "@/lib/cor-opcao";
 import {
   normalizarTitulo,
   parseVariaveis,
-  renomearEmAgregacoes,
-  renomearForaDeAgregacoes,
+  referenciaColuna,
+  renomearColunaEmFormula,
   renomearReferenciaFormula,
   renomearSecaoEmFormula,
+  type EscopoRenomeacao,
   type VariavelExame,
 } from "@/lib/exame-formula";
 import {
   parsePontuacoes,
   pontuacoesPersistidasParaAlinhar,
 } from "@/lib/pontuacao-opcao";
-import { parseTabelas, type TabelaReferencia } from "@/lib/tabela-referencia";
+import {
+  parseTabelas,
+  renomearChaveTabelas,
+  type TabelaReferencia,
+} from "@/lib/tabela-referencia";
 
 export type TipoColunaDraft =
   | "NUMERO"
@@ -74,9 +79,10 @@ function ehColunaNumerica(coluna: ColunaDraft): boolean {
   );
 }
 
-/** Nomes que a fórmula de uma coluna pode referenciar (ver src/lib/exame-formula.ts):
- * colunas Número/Calculado/Pontuação de campos não-repetíveis de todo o exame
- * (antes ou depois) e as do próprio campo, mesmo repetível — exceto a própria coluna. */
+/** Referências (`Seção > Coluna`) que a fórmula de uma coluna pode usar (ver
+ * src/lib/exame-formula.ts): colunas Número/Calculado/Pontuação de campos
+ * não-repetíveis de todo o exame (antes ou depois) e as do próprio campo, mesmo
+ * repetível — exceto a própria coluna. Seção ainda sem nome fica de fora. */
 export function colunasReferenciaveis(
   secoes: SecaoDraft[],
   secaoIndex: number,
@@ -93,13 +99,34 @@ export function colunasReferenciaveis(
           !propria &&
           (!campo.repetivel || mesmoCampo) &&
           ehColunaNumerica(coluna) &&
-          coluna.titulo.trim()
+          coluna.titulo.trim() &&
+          secao.nome.trim()
         ) {
-          nomes.set(normalizarTitulo(coluna.titulo), coluna.titulo.trim());
+          const referencia = referenciaColuna(secao.nome, coluna.titulo);
+          nomes.set(normalizarTitulo(referencia), referencia);
         }
       }),
     ),
   );
+  return [...nomes.values()];
+}
+
+/** Colunas Número/Calculado de campos não-repetíveis, como `Seção > Coluna`: as
+ * chaves de busca possíveis de uma tabela de referência (além de Idade/Sexo). */
+export function chavesDeTabelaDisponiveis(secoes: SecaoDraft[]): string[] {
+  const nomes = new Map<string, string>();
+  for (const secao of secoes) {
+    if (!secao.nome.trim()) continue;
+    for (const campo of secao.campos) {
+      if (campo.repetivel) continue;
+      for (const c of campo.colunas) {
+        if ((c.tipo === "NUMERO" || c.tipo === "CALCULADO") && c.titulo.trim()) {
+          const referencia = referenciaColuna(secao.nome, c.titulo);
+          nomes.set(normalizarTitulo(referencia), referencia);
+        }
+      }
+    }
+  }
   return [...nomes.values()];
 }
 
@@ -143,108 +170,185 @@ function aplicarNasFormulas(
   return coluna;
 }
 
+/** Alguma coluna numérica (fora a `exceto`) tem esse título — na seção `secaoIndex`,
+ * ou em qualquer seção sem ela. */
+function tituloEmUso(
+  secoes: SecaoDraft[],
+  titulo: string,
+  secaoIndex?: number,
+  exceto?: { secaoIndex: number; campoIndex: number; colunaIndex: number },
+): boolean {
+  const chave = normalizarTitulo(titulo);
+  return secoes.some(
+    (secao, si) =>
+      (secaoIndex === undefined || si === secaoIndex) &&
+      secao.campos.some((campo, ci) =>
+        campo.colunas.some(
+          (c, coi) =>
+            !(exceto && si === exceto.secaoIndex && ci === exceto.campoIndex && coi === exceto.colunaIndex) &&
+            ehColunaNumerica(c) &&
+            normalizarTitulo(c.titulo) === chave,
+        ),
+      ),
+  );
+}
+
 /** Outra coluna numérica ainda usa o título? Então a agregação por título segue
  * valendo para ela e não acompanha a renomeação. `secoes` já tem o título novo. */
 export function tituloAindaEmUso(secoes: SecaoDraft[], titulo: string): boolean {
-  const chave = normalizarTitulo(titulo);
-  return secoes.some((secao) =>
-    secao.campos.some((campo) =>
-      campo.colunas.some(
-        (c) => ehColunaNumerica(c) && normalizarTitulo(c.titulo) === chave,
-      ),
-    ),
-  );
+  return tituloEmUso(secoes, titulo);
 }
 
-/** Renomear coluna também alcança as variáveis, a não ser que outra coluna numérica
- * tenha o título antigo (a variável pode estar falando dela). `secoes` é o estado
- * de antes da renomeação. */
-export function renomearColunaNasVariaveis(
-  secoes: SecaoDraft[],
-  variaveis: VariavelExame[],
-  antigo: string,
-  novo: string,
-  origem: { secaoIndex: number; campoIndex: number; colunaIndex: number },
-): VariavelExame[] {
-  const chave = normalizarTitulo(antigo);
-  const emOutra = secoes.some((secao, si) =>
-    secao.campos.some((campo, ci) =>
-      campo.colunas.some(
-        (c, coi) =>
-          !(si === origem.secaoIndex && ci === origem.campoIndex && coi === origem.colunaIndex) &&
-          ehColunaNumerica(c) &&
-          normalizarTitulo(c.titulo) === chave,
-      ),
-    ),
-  );
-  if (emOutra) return variaveis;
-  return variaveis.map((v) => ({
-    ...v,
-    formula: renomearReferenciaFormula(v.formula, antigo, novo),
-  }));
-}
+type ExameRenomeavel = {
+  secoes: SecaoDraft[];
+  variaveis: VariavelExame[];
+  tabelas: TabelaReferencia[];
+};
 
-/** Renomear seção: atualiza as agregações, nas colunas e nas variáveis. Outra seção
- * com o nome antigo mantém a agregação valendo para ela. */
-export function renomearSecaoNasFormulas(
-  secoes: SecaoDraft[],
-  variaveis: VariavelExame[],
-  antigo: string,
-  novo: string,
-): { secoes: SecaoDraft[]; variaveis: VariavelExame[] } {
-  const chave = normalizarTitulo(antigo);
-  if (secoes.some((s) => normalizarTitulo(s.nome) === chave)) return { secoes, variaveis };
-  const renomear = (formula: string) => renomearSecaoEmFormula(formula, antigo, novo);
-  return {
-    secoes: secoes.map((secao) => ({
-      ...secao,
-      campos: secao.campos.map((campo) => ({
-        ...campo,
-        colunas: campo.colunas.map((coluna) => aplicarNasFormulas(coluna, renomear)),
-      })),
-    })),
-    variaveis: variaveis.map((v) => ({ ...v, formula: renomear(v.formula) })),
-  };
-}
+type OrigemColuna = { secaoIndex: number; campoIndex: number; colunaIndex: number };
 
 /**
- * Renomeia `{antigo}` → `{novo}` em toda fórmula e condição das colunas. Com
- * `origem` (a coluna renomeada, já com o título novo), respeita o escopo: coluna
- * de campo repetível só é citada no próprio campo, e um campo repetível com
- * coluna própria de mesmo nome não está citando a coluna renomeada. As agregações
- * alcançam a coluna de qualquer lugar, exceto se outra coluna ainda usa o título.
+ * Renomeia a coluna `origem` (de `antigo` para `novo`) em todo o exame: fórmulas e
+ * condições das colunas, variáveis e chaves das tabelas. `exame.secoes` é o estado
+ * de DEPOIS da renomeação (a coluna já com o título novo).
+ *
+ * A referência é `{Seção > Coluna}`, então só a seção da coluna é afetada. O escopo
+ * de campo repetível continua: coluna repetível só é citada no próprio campo, e um
+ * campo repetível da mesma seção com coluna própria de mesmo nome está citando a
+ * dele. Agregações: `SOMA({Seção > Antigo})` acompanha se nenhuma outra coluna da
+ * seção ainda usa o título; `SOMA({Antigo})`, se nenhuma do exame usa.
  */
-export function renomearReferenciaEmSecoes(
-  secoes: SecaoDraft[],
+export function renomearColunaNoExame<E extends ExameRenomeavel>(
+  exame: E,
+  origem: OrigemColuna,
   antigo: string,
   novo: string,
-  origem?: { secaoIndex: number; campoIndex: number },
-): SecaoDraft[] {
-  const origemRepetivel =
-    origem && secoes[origem.secaoIndex]?.campos[origem.campoIndex]?.repetivel;
-  const chaveAntiga = normalizarTitulo(antigo);
-  const agregacoes = !origem || !tituloAindaEmUso(secoes, antigo);
+): E {
+  const { secoes } = exame;
+  const secao = secoes[origem.secaoIndex];
+  if (!secao || !normalizarTitulo(antigo) || !novo.trim()) return exame;
+  const nomeSecao = secao.nome;
+  const origemRepetivel = !!secao.campos[origem.campoIndex]?.repetivel;
+  const outraNaSecao = tituloEmUso(secoes, antigo, origem.secaoIndex, origem);
+  const outraNoExame = tituloEmUso(secoes, antigo, undefined, origem);
+  const agregacoes = { agregacaoDaSecao: !outraNaSecao, agregacaoDoExame: !outraNoExame };
 
-  return secoes.map((secao, si) => ({
-    ...secao,
-    campos: secao.campos.map((campo, ci) => {
-      const ehOrigem = origem?.secaoIndex === si && origem.campoIndex === ci;
-      const temProprio =
+  const chaveAntiga = normalizarTitulo(antigo);
+  const comEscopo = (escopo: EscopoRenomeacao) => (formula: string) =>
+    renomearColunaEmFormula(formula, nomeSecao, antigo, novo, escopo);
+
+  const novasSecoes = secoes.map((s, si) => ({
+    ...s,
+    campos: s.campos.map((campo, ci) => {
+      const ehOrigem = si === origem.secaoIndex && ci === origem.campoIndex;
+      const temPropria =
+        !ehOrigem &&
+        si === origem.secaoIndex &&
         campo.repetivel &&
         campo.colunas.some(
           (c) => ehColunaNumerica(c) && normalizarTitulo(c.titulo) === chaveAntiga,
         );
-      const diretas = !origem || ehOrigem || (!origemRepetivel && !temProprio);
-      const renomear = (formula: string) => {
-        if (diretas && agregacoes) return renomearReferenciaFormula(formula, antigo, novo);
-        if (diretas) return renomearForaDeAgregacoes(formula, antigo, novo);
-        return agregacoes ? renomearEmAgregacoes(formula, antigo, novo) : formula;
-      };
+      const diretas = ehOrigem || (!origemRepetivel && !temPropria);
       return {
         ...campo,
-        colunas: campo.colunas.map((coluna) => aplicarNasFormulas(coluna, renomear)),
+        colunas: campo.colunas.map((coluna) =>
+          aplicarNasFormulas(coluna, comEscopo({ diretas, ...agregacoes })),
+        ),
       };
     }),
+  }));
+
+  // Variável não tem campo: se outra coluna da seção tem o título antigo, a
+  // referência pode ser dela (ex. coluna própria de um campo repetível).
+  const renomearVariavel = comEscopo({ diretas: !outraNaSecao, ...agregacoes });
+  const variaveis = exame.variaveis.map((v) => ({ ...v, formula: renomearVariavel(v.formula) }));
+
+  // Chave de tabela é sempre coluna não-repetível.
+  const tabelas =
+    origemRepetivel || outraNaSecao
+      ? exame.tabelas
+      : renomearChaveTabelas(
+          exame.tabelas,
+          referenciaColuna(nomeSecao, antigo),
+          referenciaColuna(nomeSecao, novo),
+        );
+
+  return { ...exame, secoes: novasSecoes, variaveis, tabelas };
+}
+
+/**
+ * Renomeia a seção `secaoIndex` (de `antigo` para `novo`) em todo o exame:
+ * `{Antigo > Coluna}` vira `{Novo > Coluna}` nas referências diretas, agregações,
+ * variáveis e chaves de tabela, para as colunas dessa seção. `exame.secoes` é o
+ * estado de DEPOIS da renomeação. Se outra seção ainda se chama `antigo` e tem uma
+ * coluna de mesmo título, a referência a esse título fica como está (é dela também).
+ */
+export function renomearSecaoNoExame<E extends ExameRenomeavel>(
+  exame: E,
+  secaoIndex: number,
+  antigo: string,
+  novo: string,
+): E {
+  const { secoes } = exame;
+  const secao = secoes[secaoIndex];
+  if (!secao || !normalizarTitulo(antigo) || !novo.trim()) return exame;
+  const chaveAntiga = normalizarTitulo(antigo);
+  const titulosDeOutras = new Set(
+    secoes
+      .filter((s, si) => si !== secaoIndex && normalizarTitulo(s.nome) === chaveAntiga)
+      .flatMap((s) => s.campos.flatMap((c) => c.colunas))
+      .filter(ehColunaNumerica)
+      .map((c) => normalizarTitulo(c.titulo)),
+  );
+  const titulos = [
+    ...new Set(
+      secao.campos
+        .flatMap((c) => c.colunas)
+        .filter((c) => ehColunaNumerica(c) && c.titulo.trim())
+        .map((c) => c.titulo.trim())
+        .filter((t) => !titulosDeOutras.has(normalizarTitulo(t))),
+    ),
+  ];
+  if (titulos.length === 0) return exame;
+  const renomear = (formula: string) => renomearSecaoEmFormula(formula, antigo, novo, titulos);
+
+  let tabelas = exame.tabelas;
+  for (const titulo of titulos) {
+    tabelas = renomearChaveTabelas(
+      tabelas,
+      referenciaColuna(antigo, titulo),
+      referenciaColuna(novo, titulo),
+    );
+  }
+
+  return {
+    ...exame,
+    secoes: secoes.map((s) => ({
+      ...s,
+      campos: s.campos.map((campo) => ({
+        ...campo,
+        colunas: campo.colunas.map((coluna) => aplicarNasFormulas(coluna, renomear)),
+      })),
+    })),
+    variaveis: exame.variaveis.map((v) => ({ ...v, formula: renomear(v.formula) })),
+    tabelas,
+  };
+}
+
+/** Renomeia um nome sem seção (variável do exame, saída de tabela) em toda fórmula e
+ * condição das colunas. */
+export function renomearVariavelEmSecoes(
+  secoes: SecaoDraft[],
+  antigo: string,
+  novo: string,
+): SecaoDraft[] {
+  const renomear = (formula: string) => renomearReferenciaFormula(formula, antigo, novo);
+  return secoes.map((secao) => ({
+    ...secao,
+    campos: secao.campos.map((campo) => ({
+      ...campo,
+      colunas: campo.colunas.map((coluna) => aplicarNasFormulas(coluna, renomear)),
+    })),
   }));
 }
 

@@ -24,7 +24,7 @@ test.describe("tabela de referência do exame — cadastro e execução", () => 
     await titulosColuna.last().fill("Resultado");
     await tiposColuna.last().selectOption("CALCULADO");
     await page
-      .getByPlaceholder("Ex: {Peso} / ({Altura} * {Altura})")
+      .getByPlaceholder("Ex: {Seção > Peso} / ({Seção > Altura} ^ 2)")
       .last()
       .fill("{Ref.Fator} * 10");
 
@@ -32,16 +32,16 @@ test.describe("tabela de referência do exame — cadastro e execução", () => 
     await page.getByRole("button", { name: "Adicionar tabela" }).click();
     const modal = page.getByRole("dialog");
     await modal.getByLabel("Nome da tabela").fill("Ref");
-    await modal.getByLabel("Chave 1").fill("Peso");
+    await modal.getByLabel("Chave 1").fill("Dados > Peso");
     await modal.getByLabel("Resultado 1").fill("Fator");
 
-    await modal.getByLabel("Peso de (linha 1)").fill("40");
-    await modal.getByLabel("Peso até (linha 1)").fill("79.9");
+    await modal.getByLabel("Dados > Peso de (linha 1)").fill("40");
+    await modal.getByLabel("Dados > Peso até (linha 1)").fill("79.9");
     await modal.getByLabel("Fator (linha 1)").fill("1");
 
     await modal.getByRole("button", { name: "Adicionar linha" }).click();
-    await modal.getByLabel("Peso de (linha 2)").fill("80");
-    await modal.getByLabel("Peso até (linha 2)").fill("200");
+    await modal.getByLabel("Dados > Peso de (linha 2)").fill("80");
+    await modal.getByLabel("Dados > Peso até (linha 2)").fill("200");
     await modal.getByLabel("Fator (linha 2)").fill("2");
     await modal.getByRole("button", { name: "Salvar tabela" }).click();
     await expect(modal).toHaveCount(0);

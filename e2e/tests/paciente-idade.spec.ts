@@ -59,7 +59,7 @@ test.describe("idade pela data de nascimento", () => {
     await page.getByRole("button", { name: "Adicionar coluna" }).last().click();
     await titulosColuna.last().fill("Dobro da idade");
     await tiposColuna.last().selectOption("CALCULADO");
-    await page.getByPlaceholder("Ex: {Peso} / ({Altura} * {Altura})").last().fill("{Idade} * 2");
+    await page.getByPlaceholder("Ex: {Seção > Peso} / ({Seção > Altura} ^ 2)").last().fill("{Idade} * 2");
     await page.getByRole("button", { name: "Criar exame" }).click();
     await expect(page.getByText("Exame criado com sucesso.")).toBeVisible();
 

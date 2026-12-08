@@ -6,12 +6,14 @@
  * partir dos valores reais salvos, então funciona em execuções já existentes
  * sem precisar migrar dado histórico.
  *
- * Uma fórmula pode referenciar qualquer coluna numérica/calculada do exame,
- * em qualquer posição (antes ou depois) — a ordem dos campos não importa. O
- * cálculo resolve as dependências sob demanda (`calcularColunas`) e o cadastro
- * barra ciclos (A depende de B e B de A). Por isso as colunas
- * calculadas/numéricas de campos não-repetíveis precisam de nome único no exame
- * (é a chave de referência).
+ * Uma coluna é referenciada sempre com a seção: `{Seção > Coluna}` (ver
+ * `referenciaColuna`/`chaveColuna`) — duas seções podem ter uma coluna "Valor",
+ * e o nome só precisa ser único dentro da seção. Uma fórmula pode referenciar
+ * qualquer coluna numérica/calculada do exame, em qualquer posição (antes ou
+ * depois) — a ordem dos campos não importa. O cálculo resolve as dependências
+ * sob demanda (`calcularColunas`) e o cadastro barra ciclos (A depende de B e B
+ * de A). Nomes que não são coluna (`{Idade}`, `{Sexo}`, `{Soma pontuações}`,
+ * variáveis, `{Tabela.Saída}`) continuam sem seção.
  *
  * Em campo repetível (múltiplas entradas) a fórmula vale por entrada: enxerga as
  * colunas da mesma entrada (que têm precedência) e as colunas não-repetíveis do
@@ -177,7 +179,7 @@ function formulasDaColuna(coluna: {
 }
 
 /** Coluna que uma fórmula pode citar (fora campo repetível, checado à parte). */
-function ehReferenciavel(coluna: { tipo: string; pontuacoes?: OpcaoPontuada[] }): boolean {
+export function ehReferenciavel(coluna: { tipo: string; pontuacoes?: OpcaoPontuada[] }): boolean {
   return coluna.tipo === "NUMERO" || coluna.tipo === "CALCULADO" || ehPontuada(coluna);
 }
 
@@ -219,8 +221,27 @@ export function variaveisDoPaciente(dados?: DadosPacienteFormula | null): Map<st
   return mapa;
 }
 
+/** Chave de comparação de nomes: sem diferença de caixa nem de espaço em volta
+ * do `>` (`{Seção>Peso}` = `{seção > peso}`). */
 export function normalizarTitulo(titulo: string): string {
-  return titulo.trim().toLowerCase();
+  return titulo.trim().toLowerCase().replace(/\s*>\s*/g, " > ");
+}
+
+/** Como uma coluna é citada numa fórmula: `Seção > Coluna` (sem as chaves). */
+export function referenciaColuna(secao: string, titulo: string): string {
+  return `${secao.trim()} > ${titulo.trim()}`;
+}
+
+/**
+ * Chave de uma coluna no motor: `normalizarTitulo("Seção > Coluna")` — a mesma de
+ * uma referência `{Seção > Coluna}`. Sem `secao` (só em testes antigos do motor,
+ * que não montam seções) vale o título sozinho. Coluna sem título: `""`.
+ */
+export function chaveColuna(coluna: { titulo: string; secao?: string }): string {
+  if (!normalizarTitulo(coluna.titulo)) return "";
+  return coluna.secao === undefined
+    ? normalizarTitulo(coluna.titulo)
+    : normalizarTitulo(referenciaColuna(coluna.secao, coluna.titulo));
 }
 
 /**
@@ -309,68 +330,95 @@ export function extrairReferencias(formula: string): string[] {
   return nomes;
 }
 
-/** Substitui `{tituloAntigo}` por `{tituloNovo}` — usado ao renomear uma coluna no cadastro. */
+/** Substitui o nome `{antigo}` por `{novo}` (só o token exato) — variável,
+ * saída de tabela ou nome sem seção. Coluna usa `renomearColunaEmFormula`. */
 export function renomearReferenciaFormula(
   formula: string,
-  tituloAntigo: string,
-  tituloNovo: string,
+  antigo: string,
+  novo: string,
 ): string {
-  const antigo = normalizarTitulo(tituloAntigo);
-  if (!antigo) return formula;
-  const novo = tituloNovo.trim();
-  return formula.replace(TOKEN_REGEX, (match, nome: string) => {
-    if (normalizarTitulo(nome) === antigo) return `{${novo}}`;
-    const partes = dividirAlvo(nome);
-    return partes && normalizarTitulo(partes.coluna) === antigo
-      ? `{${partes.secao} > ${novo}}`
-      : match;
-  });
-}
-
-/** Renomeia só nas agregações: elas alcançam a coluna de qualquer lugar do exame. */
-export function renomearEmAgregacoes(
-  formula: string,
-  tituloAntigo: string,
-  tituloNovo: string,
-): string {
-  return formula.replace(AGREGACAO_REGEX, (chamada) =>
-    renomearReferenciaFormula(chamada, tituloAntigo, tituloNovo),
+  const chave = normalizarTitulo(antigo);
+  if (!chave) return formula;
+  return formula.replace(TOKEN_REGEX, (match, nome: string) =>
+    normalizarTitulo(nome) === chave ? `{${novo.trim()}}` : match,
   );
 }
 
-/** Renomeia só fora das agregações: as referências diretas, que têm escopo. */
-export function renomearForaDeAgregacoes(
+/** Aplica `trocar` em cada token, sabendo se ele está dentro de uma agregação. */
+export function trocarTokens(
   formula: string,
-  tituloAntigo: string,
-  tituloNovo: string,
+  trocar: (nome: string, emAgregacao: boolean) => string | null,
 ): string {
+  const naParte = (parte: string, emAgregacao: boolean) =>
+    parte.replace(TOKEN_REGEX, (match, nome: string) => {
+      const novo = trocar(nome, emAgregacao);
+      return novo === null ? match : `{${novo}}`;
+    });
   let resultado = "";
   let inicio = 0;
   for (const match of formula.matchAll(AGREGACAO_REGEX)) {
-    resultado +=
-      renomearReferenciaFormula(formula.slice(inicio, match.index), tituloAntigo, tituloNovo) +
-      match[0];
+    resultado += naParte(formula.slice(inicio, match.index), false) + naParte(match[0], true);
     inicio = match.index + match[0].length;
   }
-  return resultado + renomearReferenciaFormula(formula.slice(inicio), tituloAntigo, tituloNovo);
+  return resultado + naParte(formula.slice(inicio), false);
 }
 
-/** Renomear uma seção atualiza o `Seção > Coluna` das agregações que a citam. */
+export type EscopoRenomeacao = {
+  /** `{Seção > Antigo}` fora de agregação (referência direta). */
+  diretas: boolean;
+  /** `SOMA({Seção > Antigo})`. */
+  agregacaoDaSecao: boolean;
+  /** `SOMA({Antigo})` (exame inteiro). */
+  agregacaoDoExame: boolean;
+};
+
+/** Renomear a coluna `antigo` da seção `secao` para `novo`, no escopo pedido. A
+ * seção fica escrita como estava na fórmula. */
+export function renomearColunaEmFormula(
+  formula: string,
+  secao: string,
+  antigo: string,
+  novo: string,
+  escopo: EscopoRenomeacao = { diretas: true, agregacaoDaSecao: true, agregacaoDoExame: true },
+): string {
+  const chaveAntiga = normalizarTitulo(antigo);
+  const chaveSecao = normalizarTitulo(secao);
+  if (!chaveAntiga) return formula;
+  return trocarTokens(formula, (nome, emAgregacao) => {
+    if (emAgregacao && escopo.agregacaoDoExame && normalizarTitulo(nome) === chaveAntiga) {
+      return novo.trim();
+    }
+    const partes = dividirAlvo(nome);
+    if (
+      !partes ||
+      normalizarTitulo(partes.secao) !== chaveSecao ||
+      normalizarTitulo(partes.coluna) !== chaveAntiga
+    ) {
+      return null;
+    }
+    const pode = emAgregacao ? escopo.agregacaoDaSecao : escopo.diretas;
+    return pode ? referenciaColuna(partes.secao, novo) : null;
+  });
+}
+
+/** Renomear a seção: `{Antiga > Coluna}` → `{Nova > Coluna}`, nas referências diretas
+ * e nas agregações. Com `colunas`, só as colunas desses títulos (as da seção
+ * renomeada — outra seção homônima pode ter as dela). */
 export function renomearSecaoEmFormula(
   formula: string,
   secaoAntiga: string,
   secaoNova: string,
+  colunas?: string[],
 ): string {
   const antiga = normalizarTitulo(secaoAntiga);
-  if (!antiga) return formula;
-  return formula.replace(AGREGACAO_REGEX, (chamada) =>
-    chamada.replace(TOKEN_REGEX, (match, nome: string) => {
-      const partes = dividirAlvo(nome);
-      return partes && normalizarTitulo(partes.secao) === antiga
-        ? `{${secaoNova.trim()} > ${partes.coluna}}`
-        : match;
-    }),
-  );
+  if (!antiga || !secaoNova.trim()) return formula;
+  const titulos = colunas && new Set(colunas.map(normalizarTitulo));
+  return trocarTokens(formula, (nome) => {
+    const partes = dividirAlvo(nome);
+    if (!partes || normalizarTitulo(partes.secao) !== antiga) return null;
+    if (titulos && !titulos.has(normalizarTitulo(partes.coluna))) return null;
+    return referenciaColuna(secaoNova, partes.coluna);
+  });
 }
 
 /** Como uma referência faltando aparece em "Preencha ... para calcular" (chave =
@@ -382,14 +430,39 @@ const ROTULOS_PACIENTE: RotulosFaltando = new Map([
   [normalizarTitulo("Idade"), "a data de nascimento do paciente"],
 ]);
 
+/** "Preencha Peso" em vez de "Preencha Antropometria > Peso": a seção só aparece,
+ * entre parênteses, se outra seção tem coluna com o mesmo título. */
+function rotulosDeColunas(
+  colunas: ColunaCalculo[],
+  base?: RotulosFaltando,
+): RotulosFaltando {
+  const rotulos = new Map(base ?? []);
+  const comSecao = colunas.filter((c) => c.secao !== undefined && ehReferenciavel(c));
+  const vezes = new Map<string, number>();
+  for (const c of comSecao) {
+    const t = normalizarTitulo(c.titulo);
+    vezes.set(t, (vezes.get(t) ?? 0) + 1);
+  }
+  for (const c of comSecao) {
+    const repetido = (vezes.get(normalizarTitulo(c.titulo)) ?? 0) > 1;
+    rotulos.set(chaveColuna(c), repetido ? `${c.titulo.trim()} (${c.secao!.trim()})` : c.titulo.trim());
+  }
+  return rotulos;
+}
+
 function formatarLista(nomesOriginais: string[], rotulos?: RotulosFaltando): string {
   const nomes = nomesOriginais.map((n) => rotulos?.get(normalizarTitulo(n)) ?? n);
   if (nomes.length === 1) return nomes[0];
   return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
 }
 
-function escapeRegExp(texto: string): string {
-  return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Troca cada `{Nome}` pelo valor (já conferido que todos existem). Pela chave, e
+ * não pelo texto: `{Seção>Peso}` e `{seção > peso}` são a mesma referência. */
+function substituirReferencias(formula: string, valores: Map<string, number>): string {
+  return canonizarAgregacoes(formula).replace(
+    TOKEN_REGEX,
+    (_, nome: string) => `(${valores.get(normalizarTitulo(nome))})`,
+  );
 }
 
 /** Parser recursivo simples de +,-,*,/,^,(),ABS() sobre números literais — nunca `eval`. */
@@ -653,7 +726,7 @@ function avaliarClausulaIntervalo(
   expressao: string,
   intervalo: { pos: number; tamanho: number },
 ): ResultadoCondicao {
-  const sintaxe = { erro: "Use: valor entre mínimo e máximo (ex: {IMC} entre 18.5 e 24.9)" };
+  const sintaxe = { erro: "Use: valor entre mínimo e máximo (ex: {Seção > IMC} entre 18.5 e 24.9)" };
   const valor = expressao.slice(0, intervalo.pos);
   const limites = expressao.slice(intervalo.pos + intervalo.tamanho);
   const separador = encontrarConectivoE(limites);
@@ -744,16 +817,7 @@ export function avaliarCondicaoOpcao(
     return { erro: `Preencha ${formatarLista(faltando, rotulos)} para calcular` };
   }
 
-  let expressao = canonizarAgregacoes(formula);
-  for (const nome of referencias) {
-    const valor = valoresPorTitulo.get(normalizarTitulo(nome))!;
-    expressao = expressao.replace(
-      new RegExp(`\\{\\s*${escapeRegExp(nome)}\\s*\\}`, "gi"),
-      `(${valor})`,
-    );
-  }
-
-  return avaliarCondicaoSubstituida(expressao);
+  return avaliarCondicaoSubstituida(substituirReferencias(formula, valoresPorTitulo));
 }
 
 /** Arredonda pra 1 casa decimal — resultado de CALCULADO já sai assim (não só
@@ -785,14 +849,7 @@ export function avaliarFormula(
     return { erro: `Preencha ${formatarLista(faltando, rotulos)} para calcular` };
   }
 
-  let expressao = canonizarAgregacoes(formula);
-  for (const nome of referencias) {
-    const valor = valoresPorTitulo.get(normalizarTitulo(nome))!;
-    expressao = expressao.replace(
-      new RegExp(`\\{\\s*${escapeRegExp(nome)}\\s*\\}`, "gi"),
-      `(${valor})`,
-    );
-  }
+  const expressao = substituirReferencias(formula, valoresPorTitulo);
 
   let resultado: number;
   try {
@@ -930,11 +987,14 @@ function calcularEscopo<L extends string | number>(
   // as colunas do exame (uma coluna chamada "Soma pontuações" tem precedência).
   const pontosPorColuna = new Map<string, number>();
   const chavesDeColunas = new Set(
-    colunas.filter((c) => !c.repetivel).map((c) => normalizarTitulo(c.titulo)),
+    colunas.filter((c) => !c.repetivel).map((c) => chaveColuna(c)),
   );
   // Coluna do exame chamada "Idade" tem precedência sobre o perfil: aí o que falta
   // preencher é a coluna, não a data de nascimento.
-  const rotulos = chavesDeColunas.has(normalizarTitulo("Idade")) ? undefined : ROTULOS_PACIENTE;
+  const rotulos = rotulosDeColunas(
+    colunas,
+    chavesDeColunas.has(normalizarTitulo("Idade")) ? undefined : ROTULOS_PACIENTE,
+  );
   const pontuadasAutomaticas = colunas.filter(
     (c) => !c.repetivel && ehPontuada(c) && temOpcoesAutomaticas(c),
   );
@@ -964,7 +1024,7 @@ function calcularEscopo<L extends string | number>(
   const derivadasPorChave = new Map<string, ColunaCalculo>();
   for (const coluna of colunas) {
     if (coluna.repetivel) continue;
-    const chave = normalizarTitulo(coluna.titulo);
+    const chave = chaveColuna(coluna);
     if (!chave) continue;
     if (escopoDeLinha && ehReferenciavel(coluna)) valoresPorTitulo.delete(chave);
     if (coluna.tipo === "NUMERO") {
@@ -1074,7 +1134,7 @@ function calcularEscopo<L extends string | number>(
     camposEmAndamento.add(campoId);
     const doCampo = colunas.filter((c) => c.repetivel && c.campoId === campoId);
     const locais = new Set(
-      doCampo.filter(ehReferenciavel).map((c) => normalizarTitulo(c.titulo)),
+      doCampo.filter(ehReferenciavel).map((c) => chaveColuna(c)),
     );
     resolverDependencias(
       doCampo.flatMap(formulasDaColuna).map((f) => expandirVariaveis(f, variaveis)),
@@ -1102,7 +1162,7 @@ function calcularEscopo<L extends string | number>(
       const resultado = avaliarFormula(formula, valoresPorTitulo, rotulos);
       calculados.set(coluna.id, resultado);
       if ("valor" in resultado) {
-        valoresPorTitulo.set(normalizarTitulo(coluna.titulo), resultado.valor);
+        valoresPorTitulo.set(chaveColuna(coluna), resultado.valor);
       }
     } else {
       // MULTIPLA_ESCOLHA automática: todas as opções têm condição (tudo ou nada).
@@ -1137,7 +1197,7 @@ function calcularEscopo<L extends string | number>(
       if (ehPontuada(coluna) && Object.keys(erros).length === 0) {
         const pontos = somarPontuacao(selecionadas, coluna.pontuacoes ?? []);
         if (pontos !== undefined) {
-          valoresPorTitulo.set(normalizarTitulo(coluna.titulo), pontos);
+          valoresPorTitulo.set(chaveColuna(coluna), pontos);
           pontosPorColuna.set(coluna.id, pontos);
         }
       }
@@ -1148,7 +1208,7 @@ function calcularEscopo<L extends string | number>(
   }
 
   for (const coluna of colunas) {
-    if (coluna.repetivel || !normalizarTitulo(coluna.titulo)) continue;
+    if (coluna.repetivel || !chaveColuna(coluna)) continue;
     if (coluna.tipo === "CALCULADO" || temOpcoesAutomaticas(coluna)) resolver(coluna);
   }
 
@@ -1197,6 +1257,19 @@ export type ErroValidacaoFormula = {
   variavelIndex?: number;
 };
 
+/** Coluna citada sem a seção (formato antigo `{Peso}`): sugere como escrever. */
+function dicaDeSecao(colunas: ColunaValidavel[], nome: string): string {
+  if (dividirAlvo(nome)) return "";
+  const chave = normalizarTitulo(nome);
+  const exemplos = new Set<string>();
+  for (const c of colunas) {
+    if (c.secao !== undefined && ehReferenciavel(c) && normalizarTitulo(c.titulo) === chave) {
+      exemplos.add(`{${referenciaColuna(c.secao, c.titulo)}}`);
+    }
+  }
+  return exemplos.size === 0 ? "" : ` — cite a seção junto: ${[...exemplos].join(" ou ")}`;
+}
+
 const MSG_AGREGACAO_SEM_COLUNA =
   "nenhuma coluna numérica foi encontrada (confira os nomes: SOMA({Seção > Coluna}) ou SOMA({Coluna}))";
 
@@ -1215,14 +1288,14 @@ function validarVariaveis(
   const nomesColunas = new Set(
     colunas
       .filter((c) => ehReferenciavel(c) && !c.repetivel)
-      .map((c) => normalizarTitulo(c.titulo)),
+      .map((c) => chaveColuna(c)),
   );
   // Só para existência: a variável pode citar coluna repetível, e quem a usa fora
   // do campo é barrado ao validar a fórmula já expandida.
   const nomesDeEntrada = new Set(
     colunas
       .filter((c) => ehReferenciavel(c) && c.repetivel)
-      .map((c) => normalizarTitulo(c.titulo)),
+      .map((c) => chaveColuna(c)),
   );
   const nomesPaciente = new Set([
     ...VARIAVEIS_PACIENTE.map(normalizarTitulo),
@@ -1269,7 +1342,10 @@ function validarVariaveis(
         !nomesDeEntrada.has(chave) &&
         !nomesPaciente.has(chave)
       ) {
-        return erro(`A variável "${nome}" referencia "${ref}", que não existe`, i);
+        return erro(
+          `A variável "${nome}" referencia "${ref}", que não existe${dicaDeSecao(colunas, ref)}`,
+          i,
+        );
       }
     }
   }
@@ -1325,7 +1401,7 @@ export function validarFormulasDoExameDetalhado(
     for (const chave of CHAVES_SOMA_PONTUACOES) disponiveis.add(chave);
   }
   for (const c of colunas) {
-    const chave = normalizarTitulo(c.titulo);
+    const chave = chaveColuna(c);
     if (ehReferenciavel(c) && !c.repetivel && chave) disponiveis.add(chave);
   }
   const nomesDeColunas = new Set<string>();
@@ -1333,12 +1409,18 @@ export function validarFormulasDoExameDetalhado(
   // Colunas referenciáveis de cada campo repetível: só valem dentro do campo.
   const nomesDaEntrada = new Map<string | undefined, Set<string>>();
   for (const c of colunas) {
-    const chave = normalizarTitulo(c.titulo);
+    const chave = chaveColuna(c);
     if (!c.repetivel || !ehReferenciavel(c) || !chave) continue;
     const nomes = nomesDaEntrada.get(c.campoId) ?? new Set<string>();
     nomes.add(chave);
     nomesDaEntrada.set(c.campoId, nomes);
   }
+  const dicaSemSecao = (coluna: ColunaValidavel, nome: string) =>
+    dicaDeSecao(
+      colunas.filter((c) => !c.repetivel || (coluna.repetivel && c.campoId === coluna.campoId)),
+      nome,
+    );
+
   function referenciaExiste(coluna: ColunaValidavel, nome: string): boolean {
     const agregacao = parseAgregacao(nome);
     if (agregacao) return colunasDaAgregacao(colunas, agregacao.alvo).length > 0;
@@ -1379,7 +1461,7 @@ export function validarFormulasDoExameDetalhado(
 
       const formulaExpandida = expandirVariaveis(formula, variaveis);
       for (const nome of extrairReferencias(formulaExpandida)) {
-        if (normalizarTitulo(nome) === normalizarTitulo(coluna.titulo)) {
+        if (normalizarTitulo(nome) === chaveColuna(coluna)) {
           return {
             mensagem: `A fórmula da coluna "${coluna.titulo}" não pode referenciar ela mesma`,
             colunaIndex,
@@ -1399,7 +1481,10 @@ export function validarFormulasDoExameDetalhado(
         }
         if (!referenciaExiste(coluna, nome)) {
           return {
-            mensagem: `A fórmula da coluna "${coluna.titulo}" referencia "${nome}", que não existe neste exame (colunas de campos com múltiplas entradas só podem ser referenciadas dentro do próprio campo)`,
+            mensagem:
+              `A fórmula da coluna "${coluna.titulo}" referencia "${nome}", que não existe neste exame` +
+              (dicaSemSecao(coluna, nome) ||
+                " (colunas de campos com múltiplas entradas só podem ser referenciadas dentro do próprio campo)"),
             colunaIndex,
           };
         }
@@ -1480,7 +1565,7 @@ export function validarFormulasDoExameDetalhado(
 
         const condicaoExpandida = expandirVariaveis(f, variaveis);
         for (const nome of extrairReferencias(condicaoExpandida)) {
-          if (normalizarTitulo(nome) === normalizarTitulo(coluna.titulo)) {
+          if (normalizarTitulo(nome) === chaveColuna(coluna)) {
             return {
               mensagem: `A condição da opção "${opcao}" da coluna "${coluna.titulo}" não pode referenciar a própria coluna`,
               colunaIndex,
@@ -1512,7 +1597,10 @@ export function validarFormulasDoExameDetalhado(
           }
           if (!referenciaExiste(coluna, nome)) {
             return {
-              mensagem: `A condição da opção "${opcao}" da coluna "${coluna.titulo}" referencia "${nome}", que não existe neste exame (colunas de campos com múltiplas entradas só podem ser referenciadas dentro do próprio campo)`,
+              mensagem:
+                `A condição da opção "${opcao}" da coluna "${coluna.titulo}" referencia "${nome}", que não existe neste exame` +
+                (dicaSemSecao(coluna, nome) ||
+                  " (colunas de campos com múltiplas entradas só podem ser referenciadas dentro do próprio campo)"),
               colunaIndex,
               opcaoIndex,
             };
@@ -1530,11 +1618,14 @@ export function validarFormulasDoExameDetalhado(
     }
 
     if (ehReferenciavel(coluna) && !coluna.repetivel) {
-      const chave = normalizarTitulo(coluna.titulo);
+      const chave = chaveColuna(coluna);
       if (chave) {
         if (nomesDeColunas.has(chave)) {
           return {
-            mensagem: `Já existe uma coluna numérica chamada "${coluna.titulo}" neste exame — use nomes únicos para referenciá-las em fórmulas`,
+            mensagem:
+              coluna.secao === undefined
+                ? `Já existe uma coluna numérica chamada "${coluna.titulo}" neste exame — use nomes únicos para referenciá-las em fórmulas`
+                : `A seção "${coluna.secao.trim()}" já tem uma coluna numérica chamada "${coluna.titulo.trim()}" — o nome precisa ser único na seção para ser referenciado em fórmulas ({${referenciaColuna(coluna.secao, coluna.titulo)}}). Se são seções diferentes com o mesmo nome, renomeie uma delas`,
             colunaIndex,
           };
         }
@@ -1543,7 +1634,7 @@ export function validarFormulasDoExameDetalhado(
     }
 
     if (ehReferenciavel(coluna) && coluna.repetivel && camposComFormula.has(coluna.campoId)) {
-      const chave = normalizarTitulo(coluna.titulo);
+      const chave = chaveColuna(coluna);
       if (chave) {
         const vistos = nomesVistosNoCampo.get(coluna.campoId) ?? new Set<string>();
         if (vistos.has(chave)) {
@@ -1586,7 +1677,7 @@ function validarCiclosEntreCalculadas(
   const pontuadasAutomaticas: number[] = [];
 
   colunas.forEach((c, i) => {
-    const chave = normalizarTitulo(c.titulo);
+    const chave = chaveColuna(c);
     if (!chave) return;
     if (c.repetivel) {
       if (ehReferenciavel(c)) referenciaveisDoCampo.add(chaveNoCampo(c.campoId, chave));
@@ -1639,7 +1730,7 @@ function validarCiclosEntreCalculadas(
 
   for (let indice = 0; indice < colunas.length; indice++) {
     const coluna = colunas[indice];
-    if (ehDerivada(coluna) && normalizarTitulo(coluna.titulo) && temCiclo(indice)) {
+    if (ehDerivada(coluna) && chaveColuna(coluna) && temCiclo(indice)) {
       return {
         mensagem: `A coluna "${coluna.titulo}" depende dela mesma por meio de outras colunas calculadas ou automáticas (ciclo)`,
         colunaIndex: indice,

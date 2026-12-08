@@ -28,7 +28,7 @@ const exame = {
               id: "imc",
               titulo: "IMC",
               tipo: "CALCULADO",
-              formula: "{Peso} / ({Altura} * {Altura})",
+              formula: "{Antropometria > Peso} / ({Antropometria > Altura} * {Antropometria > Altura})",
               formatacao: null,
               valorIdeal: "18.5-24.9",
               direcaoIdeal: "PROXIMO_IDEAL",
