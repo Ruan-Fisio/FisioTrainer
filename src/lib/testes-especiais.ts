@@ -3,7 +3,7 @@
  *
  * Cada teste tem procedimento fixo (indicação, passos, interpretação) e um vídeo de
  * apoio. Os campos preenchidos na avaliação dependem do teste:
- * - sempre: **Resultado** (Positivo / Negativo);
+ * - sempre: **Resultado** (Positivo / Negativo / Inconclusivo);
  * - mais os campos pré-definidos escolhidos no teste (`camposAvaliacao`), dentre
  *   `CAMPOS_AVALIACAO`: dor → **Dor (EVA 0–10)**, formigamento → **Houve formigamento?**, …
  * A detecção pelo texto (`sugerirCamposAvaliacao`) só SUGERE: o que vale é o que está
@@ -18,7 +18,7 @@ export {
   type RegiaoCorpo as RegiaoTeste,
 } from "@/lib/regioes-corpo";
 
-export const RESULTADO_OPCOES = ["Positivo", "Negativo"] as const;
+export const RESULTADO_OPCOES = ["Positivo", "Negativo", "Inconclusivo"] as const;
 export const EVA_MIN = 0;
 export const EVA_MAX = 10;
 

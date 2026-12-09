@@ -1,4 +1,5 @@
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import { ehNumericaPreenchida, formatarDorEva } from "@/lib/dor-eva";
 import { itensResultadoTeste, parseTestesEspeciaisValor } from "@/lib/teste-especial-valor";
 import { formatarDataSemHora } from "@/lib/format";
 import { formatarIdade } from "@/lib/idade";
@@ -241,6 +242,13 @@ export function calcularDistancia(
   return 0;
 }
 
+/** Valor exibido no comparativo (Dor EVA ganha a classificação: "6 (Dor moderada)"). */
+function textoDoValor(tipo: string, raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (tipo === "DOR_EVA") return formatarDorEva(raw) || raw;
+  return raw;
+}
+
 /**
  * Deriva um valor numérico "plotável" a partir de qualquer tipo de coluna,
  * mesmo quando o dado bruto é texto (ex: múltipla escolha de seleção única
@@ -255,7 +263,7 @@ export function numeroParaGrafico(
   raw: string | null | undefined,
 ): number | null {
   if (!raw) return null;
-  if (tipo === "NUMERO" || tipo === "CALCULADO") return parseNumero(raw);
+  if (ehNumericaPreenchida(tipo) || tipo === "CALCULADO") return parseNumero(raw);
   if (tipo === "SIM_NAO") return raw === "Sim" ? 1 : raw === "Não" ? 0 : null;
   if (tipo === "MULTIPLA_ESCOLHA" && !multiplaSelecao) {
     const indice = opcoes.indexOf(raw);
@@ -483,7 +491,7 @@ export function montarComparativo(
           let avalDist: number | null = null;
           let retDist: number | null = null;
           let progresso: number | null = null;
-          const numerica = coluna.tipo === "NUMERO" || coluna.tipo === "CALCULADO";
+          const numerica = ehNumericaPreenchida(coluna.tipo) || coluna.tipo === "CALCULADO";
           const faixa = numerica ? parseFaixaIdeal(coluna.valorIdeal) : null;
 
           const avalNumGrafico = numeroParaGrafico(
@@ -526,10 +534,10 @@ export function montarComparativo(
             contexto: null,
             unidade: coluna.formatacao,
             valorIdeal: numerica ? coluna.valorIdeal : null,
-            avaliacaoValor: avalRaw || null,
+            avaliacaoValor: textoDoValor(coluna.tipo, avalRaw),
             avaliacaoDist: avalDist,
             avaliacaoNumero: avalNumGrafico,
-            retornoValor: retRaw || null,
+            retornoValor: textoDoValor(coluna.tipo, retRaw),
             retornoDist: retDist,
             retornoNumero: retNumGrafico,
             progresso,

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { formatarDorEva } from "@/lib/dor-eva";
 import path from "node:path";
 import {
   Document,
@@ -93,6 +94,8 @@ function valorTextoPdf(
   valor: string | undefined,
 ): string {
   if (!valor) return "—";
+
+  if (tipo === "DOR_EVA") return formatarDorEva(valor) || "—";
 
   if (tipo === "GONIOMETRIA") {
     const entries = parseGoniometriaValor(valor);

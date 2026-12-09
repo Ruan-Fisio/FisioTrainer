@@ -21,7 +21,7 @@ Este `CLAUDE.md` é só um **índice + regras críticas** (mantê-lo em ~100 lin
 |---|---|
 | Testes unitários (vitest) e E2E (Playwright, banco `fisiotrainer_test`) | `docs/testes.md` |
 | Convenção de CRUD, filtros via URL, design system, acessibilidade, responsividade, abas | `docs/ui-padroes.md` |
-| Exames: MULTIPLA_ESCOLHA, CALCULADO, opções automáticas, Exame Sombra | `docs/exames.md` |
+| Exames: MULTIPLA_ESCOLHA, CALCULADO, opções automáticas, coluna Dor (EVA), Exame Sombra | `docs/exames.md` |
 | Agenda (só leitura), salas, sala por plano, serviços avulsos, modalidades do usuário, funcionamento/feriados | `docs/agenda-salas-servicos.md` |
 | Agendamento assistido, grade recorrente, planos, parcelamento, renovação | `docs/agendamento-planos.md` |
 | Dashboard (compromissos, financeiro, despesas), portal público (`/compartilhado`), desmarcar, créditos de remarcação | `docs/dashboard-portal.md` |

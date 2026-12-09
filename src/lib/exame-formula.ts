@@ -36,6 +36,7 @@
  * é resolvida sob demanda junto com as calculadas (ver `calcularColunas`).
  */
 
+import { ehNumericaPreenchida } from "@/lib/dor-eva";
 import {
   selecionadasDoValor,
   somarPontuacao,
@@ -180,7 +181,7 @@ function formulasDaColuna(coluna: {
 
 /** Coluna que uma fórmula pode citar (fora campo repetível, checado à parte). */
 export function ehReferenciavel(coluna: { tipo: string; pontuacoes?: OpcaoPontuada[] }): boolean {
-  return coluna.tipo === "NUMERO" || coluna.tipo === "CALCULADO" || ehPontuada(coluna);
+  return ehNumericaPreenchida(coluna.tipo) || coluna.tipo === "CALCULADO" || ehPontuada(coluna);
 }
 
 function temOpcoesAutomaticas(coluna: {
@@ -1027,7 +1028,7 @@ function calcularEscopo<L extends string | number>(
     const chave = chaveColuna(coluna);
     if (!chave) continue;
     if (escopoDeLinha && ehReferenciavel(coluna)) valoresPorTitulo.delete(chave);
-    if (coluna.tipo === "NUMERO") {
+    if (ehNumericaPreenchida(coluna.tipo)) {
       const bruto = valorBruto(coluna.id);
       const numero = bruto === undefined || bruto === "" ? NaN : Number(bruto);
       if (Number.isFinite(numero)) valoresPorTitulo.set(chave, numero);
@@ -1105,7 +1106,7 @@ function calcularEscopo<L extends string | number>(
   }
 
   function valorDaColuna(coluna: ColunaCalculo): number[] {
-    if (coluna.tipo === "NUMERO") return numeroDoBruto(valorBruto(coluna.id));
+    if (ehNumericaPreenchida(coluna.tipo)) return numeroDoBruto(valorBruto(coluna.id));
     if (coluna.tipo === "CALCULADO" || temOpcoesAutomaticas(coluna)) resolver(coluna);
     if (coluna.tipo === "CALCULADO") {
       const resultado = calculados.get(coluna.id);
@@ -1119,7 +1120,7 @@ function calcularEscopo<L extends string | number>(
   function valoresDasEntradas(coluna: ColunaCalculo): number[] {
     if (!linhas || coluna.campoId === undefined) return [];
     const entradas = linhas.linhasDoCampo(coluna.campoId);
-    if (coluna.tipo === "NUMERO") {
+    if (ehNumericaPreenchida(coluna.tipo)) {
       return entradas.flatMap((linha) => numeroDoBruto(linhas.valor(coluna.id, linha)));
     }
     const calculadosDoCampo = calcularCampo(coluna.campoId);

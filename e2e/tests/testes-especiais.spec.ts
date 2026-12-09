@@ -33,6 +33,7 @@ test.describe("biblioteca de testes especiais", () => {
     await page.getByRole("row", { name: /Teste de Thomas/ }).getByRole("button", { name: "Ver teste" }).click();
     const modal = page.getByRole("dialog");
     await expect(modal.getByRole("radio", { name: "Negativo" })).toBeVisible();
+    await expect(modal.getByRole("radio", { name: "Inconclusivo" })).toBeVisible();
     await expect(modal.getByRole("radiogroup", { name: "Dor (EVA)" })).toHaveCount(0);
     await expect(modal.getByRole("radiogroup", { name: "Houve formigamento?" })).toHaveCount(0);
   });

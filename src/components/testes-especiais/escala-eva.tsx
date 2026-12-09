@@ -19,24 +19,39 @@ export function EscalaEva({
   rotulo = "Dor (EVA)",
   value,
   onChange,
+  onLimpar,
   disabled = false,
+  ocultarRotulo = false,
 }: {
   id: string;
   rotulo?: string;
   value: number | null;
   onChange?: (valor: number) => void;
+  /** Com ele, aparece "Limpar" quando há nota marcada (entrada opcional). */
+  onLimpar?: () => void;
   disabled?: boolean;
+  /** O rótulo continua para leitores de tela, mas some da tela (quem usa já mostra um). */
+  ocultarRotulo?: boolean;
 }) {
   const notas = Array.from({ length: EVA_MAX - EVA_MIN + 1 }, (_, i) => EVA_MIN + i);
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span id={`${id}-rotulo`} className="text-sm font-medium">
+        <span id={`${id}-rotulo`} className={ocultarRotulo ? "sr-only" : "text-sm font-medium"}>
           {rotulo}
         </span>
-        <span className="text-xs text-muted-foreground" aria-live="polite">
+        <span className="flex items-baseline gap-2 text-xs text-muted-foreground" aria-live="polite">
           {value === null ? "Não preenchido" : `${value} — ${classificarEva(value)}`}
+          {onLimpar && value !== null && !disabled && (
+            <button
+              type="button"
+              onClick={onLimpar}
+              className="rounded underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              Limpar
+            </button>
+          )}
         </span>
       </div>
       <div

@@ -19,7 +19,7 @@ function CamposBadges({ teste }: { teste: { camposAvaliacao: string[] } }) {
     <div className="flex flex-wrap gap-1">
       {camposResultadoDoTeste(teste.camposAvaliacao).map((campo) => (
         <Badge key={campo.chave} variant={campo.tipo === "opcoes" ? "outline" : "secondary"}>
-          {campo.tipo === "opcoes" ? "Pos./Neg." : campo.curto}
+          {campo.tipo === "opcoes" ? "Pos./Neg./Inc." : campo.curto}
         </Badge>
       ))}
     </div>

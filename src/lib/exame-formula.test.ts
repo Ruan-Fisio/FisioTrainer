@@ -129,6 +129,27 @@ describe("calcularColunasFormula", () => {
     expect(classificacao).toEqual({ valor: 22.9 });
   });
 
+  it("coluna Dor (EVA) entra na fórmula como número", () => {
+    const colunas: ColunaCalculo[] = [
+      { id: "antes", titulo: "Dor antes", tipo: "DOR_EVA", repetivel: false },
+      { id: "depois", titulo: "Dor depois", tipo: "DOR_EVA", repetivel: false },
+      {
+        id: "melhora",
+        titulo: "Melhora",
+        tipo: "CALCULADO",
+        formula: "{Dor antes} - {Dor depois}",
+        repetivel: false,
+      },
+    ];
+    const brutos: Record<string, string> = { antes: "8", depois: "3" };
+    expect(calcularColunasFormula(colunas, (id) => brutos[id]).get("melhora")).toEqual({
+      valor: 5,
+    });
+    expect(
+      calcularColunasFormula(colunas, (id) => (id === "antes" ? "8" : "")).get("melhora"),
+    ).toMatchObject({ erro: expect.stringContaining("Dor depois") });
+  });
+
   it("ignora colunas de campo repetível como origem de valor", () => {
     const colunas: ColunaCalculo[] = [
       { id: "peso", titulo: "Peso", tipo: "NUMERO", repetivel: true },

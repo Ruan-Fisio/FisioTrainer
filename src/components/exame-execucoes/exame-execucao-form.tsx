@@ -84,6 +84,8 @@ import {
 } from "@/lib/teste-especial-valor";
 import type { TesteEspecialVisao } from "@/lib/testes-especiais";
 import { TesteEspecialField } from "@/components/exame-execucoes/teste-especial-field";
+import { EscalaEva } from "@/components/testes-especiais/escala-eva";
+import { parseDorEva } from "@/lib/dor-eva";
 import {
   parseSelecionadas,
   serializeSelecionadas,
@@ -129,6 +131,7 @@ export type ExameCompleto = {
           | "SIM_NAO"
           | "GONIOMETRIA"
           | "TESTE_ESPECIAL"
+          | "DOR_EVA"
           | "MEMBRO"
           | "CALCULADO";
         formatacao: string | null;
@@ -340,6 +343,8 @@ function SecaoFields({
                           <div
                             key={coluna.id}
                             className={`flex flex-col gap-1.5 rounded-md ${
+                              coluna.tipo === "DOR_EVA" ? "sm:col-span-2 " : ""
+                            }${
                               ehSombra
                                 ? "border border-amber-500/40 bg-amber-500/5 p-2"
                                 : ""
@@ -509,6 +514,19 @@ function SecaoFields({
                                     linhaId,
                                     serializarTestesEspeciais(entries),
                                   )
+                                }
+                              />
+                            ) : coluna.tipo === "DOR_EVA" ? (
+                              <EscalaEva
+                                id={`eva-${coluna.id}-${linhaId}`}
+                                rotulo={coluna.titulo}
+                                ocultarRotulo
+                                value={parseDorEva(valorAtual)}
+                                onChange={(nota) =>
+                                  updateValor(coluna.id, linhaId, String(nota))
+                                }
+                                onLimpar={() =>
+                                  updateValor(coluna.id, linhaId, "")
                                 }
                               />
                             ) : coluna.tipo === "SIM_NAO" ? (

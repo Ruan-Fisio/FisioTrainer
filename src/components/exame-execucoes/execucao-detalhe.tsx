@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { getExecucao } from "@/actions/exame-execucoes";
 import type { ImagemExame } from "@/actions/exame-imagens";
 import { parseGoniometriaValor } from "@/lib/goniometria";
+import { formatarDorEva } from "@/lib/dor-eva";
 import {
   parseTestesEspeciaisValor,
   resumoResultadoTeste,
@@ -91,6 +92,10 @@ export function ValorColuna({
     ).filter(Boolean);
     if (selecionadas.length === 0) return <p className="text-sm">—</p>;
     return <ChipsOpcoes selecionadas={selecionadas} cores={cores} />;
+  }
+
+  if (tipo === "DOR_EVA") {
+    return <p className="text-sm">{formatarDorEva(valor) || "—"}</p>;
   }
 
   if (tipo === "GONIOMETRIA") {

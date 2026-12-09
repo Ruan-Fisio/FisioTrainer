@@ -22,6 +22,7 @@ export const exameColunaSchema = z
       "SIM_NAO",
       "GONIOMETRIA",
       "TESTE_ESPECIAL",
+      "DOR_EVA",
       "MEMBRO",
       "CALCULADO",
     ]),

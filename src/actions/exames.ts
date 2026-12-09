@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { ehNumericaPreenchida } from "@/lib/dor-eva";
 import { coresAlinhadasParaPersistir } from "@/lib/cor-opcao";
 import { pontuacoesAlinhadasParaPersistir } from "@/lib/pontuacao-opcao";
 import { colunaComLadoPorItem, exameParaDraft, type ExameDraft } from "@/lib/exame-draft";
@@ -140,8 +141,8 @@ function colunaData(coluna: ColunaInput, ordem: number) {
         : [],
     permiteAnexo: coluna.tipo === "CALCULADO" ? false : coluna.permiteAnexo,
     valorIdeal:
-      coluna.tipo === "NUMERO" && coluna.valorIdeal ? coluna.valorIdeal : null,
-    direcaoIdeal: coluna.tipo === "NUMERO" ? coluna.direcaoIdeal || null : null,
+      ehNumericaPreenchida(coluna.tipo) && coluna.valorIdeal ? coluna.valorIdeal : null,
+    direcaoIdeal: ehNumericaPreenchida(coluna.tipo) ? coluna.direcaoIdeal || null : null,
     formula: coluna.tipo === "CALCULADO" ? coluna.formula || null : null,
   };
 }

@@ -1,4 +1,4 @@
-# Exames — MULTIPLA_ESCOLHA, CALCULADO, opções automáticas, Exame Sombra
+# Exames — MULTIPLA_ESCOLHA, CALCULADO, opções automáticas, Dor (EVA), Exame Sombra
 
 ## Campos MULTIPLA_ESCOLHA (exames) — nunca serializar seleção com vírgula
 
@@ -203,3 +203,12 @@ Specs: `specs/003-analise-postural-ia.md` (pipeline, regras) e `specs/004-protoc
 - **Imagens**: duas por linha, legendadas sem o nome da seção ("Campo — Coluna (entrada N)", `legendaNaSecao`) e nome do arquivo (`organizarAnexosRelatorio`). Arquivos que não são imagem — ou imagem que o sharp não lê (ex. HEIC) — aparecem só pelo nome em "Outros anexos". Imagens passam pelo sharp (`carregarAnexosRelatorio`, `src/lib/pdf/imagens-relatorio.ts`): rotação EXIF, máx. 1600 px, JPEG. Por ora só o PDF individual tem imagens.
 - **Anotações desenhadas no PDF** com os primitivos SVG do react-pdf, a partir do **mesmo `FormaSvg` do editor**: `expandirSvg` (`src/lib/svg-arvore.ts`) chama os componentes puros e devolve só tags nativas, e `AnotacoesPdf` (`src/lib/pdf/anotacoes-pdf.tsx`) troca cada tag pelo primitivo (`paint-order` vira texto desenhado 2×). Por isso `FormaSvg` e seus subcomponentes **não podem usar hooks**; tag SVG nova no editor → adicionar em `PRIMITIVOS`. Não usar sharp/librsvg para desenhar o texto: na Vercel/alpine não há fontes.
 - Com anexos, o carimbo do profissional sai no fim do conteúdo (não fixo no rodapé) para não sobrepor as imagens.
+
+## Coluna Dor (EVA 0–10) — `DOR_EVA`
+
+Pedido do usuário: ter a mesma escala de dor dos testes especiais como **tipo de coluna** de qualquer seção, para montar exames novos sem recriar a escala.
+
+- **Valor gravado = o número** (`"0"`…`"10"`, string como qualquer `ExameExecucaoValor`). Por isso é tratada como `NUMERO` em tudo que é numérico: fórmulas/condições (`{Seção > Dor}`), agregações, chaves de tabela, valor ideal, gráfico da Comparação Rápida e relatório comparativo. Ponto único: `ehNumericaPreenchida(tipo)` (`src/lib/dor-eva.ts`) — **nunca** testar só `tipo === "NUMERO"` em lógica numérica nova.
+- **Entrada**: `EscalaEva` (`src/components/testes-especiais/escala-eva.tsx`, a mesma dos testes especiais) com `ocultarRotulo` (o título da coluna já aparece) e `onLimpar` (botão "Limpar" para desmarcar). Ocupa as duas colunas da grade do form de execução.
+- **Exibição**: `formatarDorEva` → "6 (Dor moderada)" (detalhe da execução/portal, PDF da Comparação Rápida, `/comparar` e PDF comparativo); `parseDorEva` só aceita inteiro 0–10. Classificação: `classificarEva` (`testes-especiais.ts`).
+- Migration aditiva `20261209120000_tipo_coluna_dor_eva` (`ALTER TYPE ... ADD VALUE`). E2E: `e2e/tests/exame-dor-eva.spec.ts`.

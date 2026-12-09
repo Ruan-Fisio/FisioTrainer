@@ -229,7 +229,7 @@ export function TesteEspecialForm({
       <fieldset className="flex flex-col gap-3 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium">Campos na avaliação</legend>
         <p className="text-sm text-muted-foreground">
-          Todo teste tem <strong>Resultado</strong> (Positivo/Negativo). Marque o que mais será
+          Todo teste tem <strong>Resultado</strong> (Positivo/Negativo/Inconclusivo). Marque o que mais será
           perguntado ao aplicar o teste.
         </p>
         <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">

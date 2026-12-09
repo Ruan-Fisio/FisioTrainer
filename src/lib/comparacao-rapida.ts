@@ -6,6 +6,7 @@ import {
   type DadosPacienteFormula,
   type VariavelExame,
 } from "@/lib/exame-formula";
+import { ehNumericaPreenchida } from "@/lib/dor-eva";
 import { parsePontuacoes } from "@/lib/pontuacao-opcao";
 import { parseGoniometriaValor } from "@/lib/goniometria";
 import { parseNumero } from "@/lib/relatorio-comparativo";
@@ -328,7 +329,7 @@ export function montarSeriesNumericas(
         series.push(...seriesGoniometria(secao.id, linha, execucaoIds));
         continue;
       }
-      if (linha.coluna.tipo !== "NUMERO" && linha.coluna.tipo !== "CALCULADO") continue;
+      if (!ehNumericaPreenchida(linha.coluna.tipo) && linha.coluna.tipo !== "CALCULADO") continue;
 
       const pontos = execucaoIds.map((execucaoId) => ({
         execucaoId,

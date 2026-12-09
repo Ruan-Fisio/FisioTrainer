@@ -51,6 +51,11 @@ describe("numeroParaGrafico", () => {
   it("CALCULADO vira número, como NUMERO", () => {
     expect(numeroParaGrafico("CALCULADO", [], false, "22.5")).toBe(22.5);
   });
+
+  it("Dor (EVA) vira o número da escala", () => {
+    expect(numeroParaGrafico("DOR_EVA", [], false, "7")).toBe(7);
+    expect(numeroParaGrafico("DOR_EVA", [], false, "")).toBeNull();
+  });
 });
 
 describe("montarComparativo com coluna CALCULADO", () => {

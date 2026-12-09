@@ -3,6 +3,7 @@
 // sincronização em tempo real (actions/exames.ts) e o merge (exame-merge.ts).
 
 import { coresPersistidasParaAlinhar } from "@/lib/cor-opcao";
+import { ehNumericaPreenchida } from "@/lib/dor-eva";
 import {
   normalizarTitulo,
   parseVariaveis,
@@ -30,6 +31,7 @@ export type TipoColunaDraft =
   | "SIM_NAO"
   | "GONIOMETRIA"
   | "TESTE_ESPECIAL"
+  | "DOR_EVA"
   | "CALCULADO";
 /**
  * Colunas "de biblioteca" (Goniometria, Testes Especiais) guardam uma lista de itens
@@ -73,7 +75,7 @@ export type SecaoDraft = { id?: string; nome: string; campos: CampoDraft[] };
 
 function ehColunaNumerica(coluna: ColunaDraft): boolean {
   return (
-    coluna.tipo === "NUMERO" ||
+    ehNumericaPreenchida(coluna.tipo) ||
     coluna.tipo === "CALCULADO" ||
     (coluna.tipo === "MULTIPLA_ESCOLHA" && coluna.usaPontuacao)
   );
@@ -120,7 +122,7 @@ export function chavesDeTabelaDisponiveis(secoes: SecaoDraft[]): string[] {
     for (const campo of secao.campos) {
       if (campo.repetivel) continue;
       for (const c of campo.colunas) {
-        if ((c.tipo === "NUMERO" || c.tipo === "CALCULADO") && c.titulo.trim()) {
+        if ((ehNumericaPreenchida(c.tipo) || c.tipo === "CALCULADO") && c.titulo.trim()) {
           const referencia = referenciaColuna(secao.nome, c.titulo);
           nomes.set(normalizarTitulo(referencia), referencia);
         }

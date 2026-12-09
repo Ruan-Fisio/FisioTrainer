@@ -61,7 +61,7 @@ model Movimento {
 
 /// Biblioteca de Testes Especiais (spec 010): testes ortopédicos/neurológicos com
 /// procedimento fixo e vídeo de apoio. Os campos preenchidos na avaliação dependem
-/// do teste: sempre Resultado (Positivo/Negativo) + os campos pré-definidos listados em
+/// do teste: sempre Resultado (Positivo/Negativo/Inconclusivo) + os campos pré-definidos listados em
 /// `camposAvaliacao` (chaves de `CAMPOS_AVALIACAO` em `src/lib/testes-especiais.ts`:
 /// dor → EVA 0–10, formigamento → "Houve formigamento?", …).
 model TesteEspecial {
@@ -116,6 +116,9 @@ enum TipoCampoExame {
   /// Testes da Biblioteca de Testes Especiais; valor = JSON lido por
   /// `parseTestesEspeciaisValor` (src/lib/teste-especial-valor.ts).
   TESTE_ESPECIAL
+  /// Dor pela EVA (0–10), a mesma escala dos testes especiais; valor = o número,
+  /// tratado como NUMERO em fórmulas e comparações (src/lib/dor-eva.ts).
+  DOR_EVA
   MEMBRO
   /// Nunca preenchida pela clínica — calculada ao carregar a tela a partir de
   /// `formula` (ver src/lib/exame-formula.ts). Valor nunca é gravado em

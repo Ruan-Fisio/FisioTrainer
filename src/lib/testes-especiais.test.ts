@@ -81,9 +81,9 @@ describe("normalizarCamposAvaliacao / mesmosCampos", () => {
 });
 
 describe("camposResultadoDoTeste", () => {
-  it("sempre tem Resultado Positivo/Negativo", () => {
+  it("sempre tem Resultado Positivo/Negativo/Inconclusivo", () => {
     expect(camposResultadoDoTeste([])).toEqual([
-      { chave: "resultado", rotulo: "Resultado", tipo: "opcoes", opcoes: ["Positivo", "Negativo"] },
+      { chave: "resultado", rotulo: "Resultado", tipo: "opcoes", opcoes: ["Positivo", "Negativo", "Inconclusivo"] },
     ]);
   });
 

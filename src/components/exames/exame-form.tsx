@@ -77,6 +77,7 @@ import {
   type TabelaReferencia,
 } from "@/lib/tabela-referencia";
 import { CorOpcaoSelect } from "@/components/exames/cor-opcao-select";
+import { EscalaEva } from "@/components/testes-especiais/escala-eva";
 import { COR_OPCAO_CLASSES, ehCorOpcao } from "@/lib/cor-opcao";
 
 const initialState: ExameActionState = {};
@@ -92,6 +93,7 @@ const TIPO_COLUNA_LABELS: Record<TipoColuna, string> = {
   SIM_NAO: "Sim/Não",
   GONIOMETRIA: "Goniometria",
   TESTE_ESPECIAL: "Testes especiais",
+  DOR_EVA: "Dor (EVA 0–10)",
   CALCULADO: "Calculado (fórmula)",
 };
 
@@ -841,7 +843,9 @@ function SecaoCard({
                     </div>
                   )}
 
-                  {(coluna.tipo === "NUMERO" || coluna.tipo === "CALCULADO") && (
+                  {(coluna.tipo === "NUMERO" ||
+                    coluna.tipo === "DOR_EVA" ||
+                    coluna.tipo === "CALCULADO") && (
                     <div className="flex flex-col gap-2 pl-0 sm:flex-row sm:items-center sm:pl-6">
                       <div className="flex-1">
                         <Label className="text-xs text-muted-foreground">
@@ -2106,6 +2110,14 @@ function ExamePreview({ nome, secoes }: { nome: string; secoes: SecaoDraft[] }) 
                           Especiais), com resultado, vídeo de apoio e os campos
                           de avaliação de cada teste
                         </div>
+                      ) : coluna.tipo === "DOR_EVA" ? (
+                        <EscalaEva
+                          id={`previa-eva-${coluna.id ?? colunaIndex}`}
+                          rotulo={coluna.titulo || "Dor (EVA)"}
+                          ocultarRotulo
+                          value={null}
+                          disabled
+                        />
                       ) : coluna.tipo === "CALCULADO" ? (
                         <div className="flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/5 px-2.5 py-1.5 text-xs text-violet-700 dark:text-violet-300">
                           <Sigma className="size-3.5 shrink-0" />
