@@ -15,6 +15,7 @@
 ## Evoluções
 - Registro clínico do paciente (`Evolucao`): `hdp`, `hda`, `pa`, `fc`, `spo2`, `fr`, `temperatura`, `auscultaPulmonar` (opcional), `evolucao`, `conduta`. Todos obrigatórios (texto livre) exceto `auscultaPulmonar` (`src/lib/validations/evolucao.ts`).
 - O profissional é o usuário logado, resolvido por e-mail da sessão no `createEvolucao`. `data` é o `@default(now())` do banco; o form não a edita.
+- **Nova evolução vem pré-preenchida com a mais recente do paciente** (pedido do usuário, igual ao Exame Sombra): todos os campos clínicos, nunca data nem profissional (`src/lib/evolucao-sombra.ts`, `getEvolucaoAnterior`). Campo herdado tem destaque âmbar e "Valor anterior — edite se mudou", que some ao editar aquele campo. Sem edição, o valor anterior é salvo. Primeira evolução vem em branco.
 - Rotas: listagem geral `/evolucoes` (filtros na URL: `pacientes`, `profissionais`, `de`, `ate`; padrão = últimos 30 dias; só pacientes `PACIENTE_ATIVO`). Criar/ver/editar em `/pacientes/[id]/evolucoes/...`.
 - PDF individual: `GET /api/evolucoes/[evolucaoId]/relatorio` (exige sessão; usa CREF/CREFITO do profissional via `src/lib/pdf/evolucao-documento.tsx`).
 - `revalidatePath` em toda escrita: `/pacientes/[id]` e `/evolucoes`.

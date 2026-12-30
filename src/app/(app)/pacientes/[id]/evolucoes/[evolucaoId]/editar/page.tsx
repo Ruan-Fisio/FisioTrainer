@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { updateEvolucao } from "@/actions/evolucoes";
 import { EvolucaoForm } from "@/components/evolucoes/evolucao-form";
+import { valoresDaEvolucao } from "@/lib/evolucao-sombra";
 
 export default async function EditarEvolucaoPage({
   params,
@@ -28,18 +29,7 @@ export default async function EditarEvolucaoPage({
       </div>
       <EvolucaoForm
         action={updateEvolucaoWithId}
-        defaultValues={{
-          hdp: evolucao.hdp,
-          hda: evolucao.hda,
-          pa: evolucao.pa,
-          fc: evolucao.fc,
-          spo2: evolucao.spo2,
-          fr: evolucao.fr,
-          temperatura: evolucao.temperatura,
-          auscultaPulmonar: evolucao.auscultaPulmonar ?? "",
-          evolucao: evolucao.evolucao,
-          conduta: evolucao.conduta,
-        }}
+        defaultValues={valoresDaEvolucao(evolucao)}
         pacienteId={id}
         mode="edit"
       />

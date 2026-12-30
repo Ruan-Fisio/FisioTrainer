@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormActions } from "@/components/ui/form-actions";
 import type { EvolucaoActionState } from "@/actions/evolucoes";
+import { camposHerdados, type CampoEvolucao } from "@/lib/evolucao-sombra";
+import { cn } from "@/lib/utils";
 
 const initialState: EvolucaoActionState = {};
 
@@ -61,6 +63,17 @@ const EVOLUCAO_FIELDS: { key: "evolucao" | "conduta"; label: string }[] = [
   { key: "conduta", label: "Conduta" },
 ];
 
+const CLASSE_HERDADO = "border-amber-500/40 bg-amber-500/5";
+
+function AvisoValorAnterior({ visivel }: { visivel: boolean }) {
+  if (!visivel) return null;
+  return (
+    <p className="text-[11px] text-amber-600 dark:text-amber-400">
+      Valor anterior — edite se mudou
+    </p>
+  );
+}
+
 export function EvolucaoForm({
   action,
   defaultValues,
@@ -85,6 +98,20 @@ export function EvolucaoForm({
     temperatura: defaultValues?.temperatura ?? "",
   });
 
+  // Campos que ainda têm o valor da evolução anterior, sem edição (só na criação).
+  const [herdados, setHerdados] = useState<Set<CampoEvolucao>>(() =>
+    mode === "create" ? camposHerdados(defaultValues) : new Set(),
+  );
+
+  function marcarEditado(campo: CampoEvolucao) {
+    setHerdados((prev) => {
+      if (!prev.has(campo)) return prev;
+      const next = new Set(prev);
+      next.delete(campo);
+      return next;
+    });
+  }
+
   useEffect(() => {
     if (state.success) {
       toast.success(
@@ -105,9 +132,12 @@ export function EvolucaoForm({
             id={key}
             name={key}
             defaultValue={defaultValues?.[key]}
+            onChange={() => marcarEditado(key)}
+            className={cn(herdados.has(key) && CLASSE_HERDADO)}
             rows={4}
             required
           />
+          <AvisoValorAnterior visivel={herdados.has(key)} />
         </div>
       ))}
 
@@ -124,9 +154,11 @@ export function EvolucaoForm({
                 name={key}
                 placeholder={placeholder}
                 value={vitals[key]}
-                onChange={(e) =>
-                  setVitals((prev) => ({ ...prev, [key]: e.target.value }))
-                }
+                onChange={(e) => {
+                  marcarEditado(key);
+                  setVitals((prev) => ({ ...prev, [key]: e.target.value }));
+                }}
+                className={cn(herdados.has(key) && CLASSE_HERDADO)}
                 onFocus={(e) =>
                   setVitals((prev) => ({
                     ...prev,
@@ -141,6 +173,7 @@ export function EvolucaoForm({
                 }
                 required
               />
+              <AvisoValorAnterior visivel={herdados.has(key)} />
             </div>
           ))}
         </div>
@@ -152,8 +185,11 @@ export function EvolucaoForm({
           id="auscultaPulmonar"
           name="auscultaPulmonar"
           defaultValue={defaultValues?.auscultaPulmonar}
+          onChange={() => marcarEditado("auscultaPulmonar")}
+          className={cn(herdados.has("auscultaPulmonar") && CLASSE_HERDADO)}
           rows={3}
         />
+        <AvisoValorAnterior visivel={herdados.has("auscultaPulmonar")} />
       </div>
 
       {EVOLUCAO_FIELDS.map(({ key, label }) => (
@@ -163,9 +199,12 @@ export function EvolucaoForm({
             id={key}
             name={key}
             defaultValue={defaultValues?.[key]}
+            onChange={() => marcarEditado(key)}
+            className={cn(herdados.has(key) && CLASSE_HERDADO)}
             rows={4}
             required
           />
+          <AvisoValorAnterior visivel={herdados.has(key)} />
         </div>
       ))}
       {state.error && (

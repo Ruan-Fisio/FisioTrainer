@@ -68,6 +68,15 @@ export async function getEvolucoesByPaciente(pacienteId: string) {
   });
 }
 
+/** Evolução mais recente do paciente, usada para pré-preencher a próxima. */
+export async function getEvolucaoAnterior(pacienteId: string) {
+  await exigirSessao();
+  return prisma.evolucao.findFirst({
+    where: { pacienteId },
+    orderBy: { data: "desc" },
+  });
+}
+
 export async function getEvolucao(id: string) {
   await exigirSessao();
   return prisma.evolucao.findUnique({

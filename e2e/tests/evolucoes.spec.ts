@@ -32,5 +32,15 @@ test.describe("evoluções", () => {
     await page.getByLabel("Conduta").fill("Conduta atualizada no teste.");
     await page.getByRole("button", { name: "Salvar alterações" }).click();
     await expect(page.getByText("Evolução atualizada com sucesso.")).toBeVisible();
+
+    // A próxima evolução herda os valores da anterior; o aviso some só no campo editado.
+    await page.goto(`/pacientes/${paciente.id}/evolucoes/novo`);
+    await expect(page.getByLabel("Conduta")).toHaveValue("Conduta atualizada no teste.");
+    await expect(page.getByLabel("PA", { exact: true })).toHaveValue("120x80 mmHg");
+    await expect(page.getByLabel("Ausculta Pulmonar")).toHaveValue("");
+    const avisos = page.getByText("Valor anterior — edite se mudou");
+    await expect(avisos).toHaveCount(9);
+    await page.getByLabel("Conduta").fill("Nova conduta.");
+    await expect(avisos).toHaveCount(8);
   });
 });

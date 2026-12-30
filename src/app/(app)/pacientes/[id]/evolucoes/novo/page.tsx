@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { createEvolucao } from "@/actions/evolucoes";
+import { createEvolucao, getEvolucaoAnterior } from "@/actions/evolucoes";
 import { EvolucaoForm } from "@/components/evolucoes/evolucao-form";
+import { valoresDaEvolucao } from "@/lib/evolucao-sombra";
 
 export default async function NovaEvolucaoPage({
   params,
@@ -17,6 +18,7 @@ export default async function NovaEvolucaoPage({
 
   if (!paciente) notFound();
 
+  const anterior = await getEvolucaoAnterior(id);
   const createEvolucaoWithPaciente = createEvolucao.bind(null, id);
 
   return (
@@ -29,6 +31,7 @@ export default async function NovaEvolucaoPage({
       </div>
       <EvolucaoForm
         action={createEvolucaoWithPaciente}
+        defaultValues={anterior ? valoresDaEvolucao(anterior) : undefined}
         pacienteId={id}
         mode="create"
       />
