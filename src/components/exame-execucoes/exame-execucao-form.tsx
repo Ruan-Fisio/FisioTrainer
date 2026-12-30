@@ -84,6 +84,7 @@ import {
 } from "@/lib/teste-especial-valor";
 import type { TesteEspecialVisao } from "@/lib/testes-especiais";
 import { TesteEspecialField } from "@/components/exame-execucoes/teste-especial-field";
+import { PressaoArterialField } from "@/components/exame-execucoes/pressao-arterial-field";
 import { EscalaEva } from "@/components/testes-especiais/escala-eva";
 import { parseDorEva } from "@/lib/dor-eva";
 import {
@@ -132,6 +133,7 @@ export type ExameCompleto = {
           | "GONIOMETRIA"
           | "TESTE_ESPECIAL"
           | "DOR_EVA"
+          | "PRESSAO_ARTERIAL"
           | "MEMBRO"
           | "CALCULADO";
         formatacao: string | null;
@@ -527,6 +529,14 @@ function SecaoFields({
                                 }
                                 onLimpar={() =>
                                   updateValor(coluna.id, linhaId, "")
+                                }
+                              />
+                            ) : coluna.tipo === "PRESSAO_ARTERIAL" ? (
+                              <PressaoArterialField
+                                rotulo={coluna.titulo}
+                                value={valorAtual}
+                                onChange={(valor) =>
+                                  updateValor(coluna.id, linhaId, valor)
                                 }
                               />
                             ) : coluna.tipo === "SIM_NAO" ? (

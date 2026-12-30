@@ -4,6 +4,7 @@ import type { getExecucao } from "@/actions/exame-execucoes";
 import type { ImagemExame } from "@/actions/exame-imagens";
 import { parseGoniometriaValor } from "@/lib/goniometria";
 import { formatarDorEva } from "@/lib/dor-eva";
+import { ehPressaoArterial, formatarPressao } from "@/lib/pressao-arterial";
 import {
   parseTestesEspeciaisValor,
   resumoResultadoTeste,
@@ -96,6 +97,10 @@ export function ValorColuna({
 
   if (tipo === "DOR_EVA") {
     return <p className="text-sm">{formatarDorEva(valor) || "—"}</p>;
+  }
+
+  if (ehPressaoArterial(tipo)) {
+    return <p className="text-sm">{formatarPressao(valor) || "—"}</p>;
   }
 
   if (tipo === "GONIOMETRIA") {

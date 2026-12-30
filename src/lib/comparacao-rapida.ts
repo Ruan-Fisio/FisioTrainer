@@ -7,6 +7,12 @@ import {
   type VariavelExame,
 } from "@/lib/exame-formula";
 import { ehNumericaPreenchida } from "@/lib/dor-eva";
+import {
+  COMPONENTES_PRESSAO,
+  ehPressaoArterial,
+  UNIDADE_PRESSAO,
+  valorComponente,
+} from "@/lib/pressao-arterial";
 import { parsePontuacoes } from "@/lib/pontuacao-opcao";
 import { parseGoniometriaValor } from "@/lib/goniometria";
 import { parseNumero } from "@/lib/relatorio-comparativo";
@@ -329,6 +335,10 @@ export function montarSeriesNumericas(
         series.push(...seriesGoniometria(secao.id, linha, execucaoIds));
         continue;
       }
+      if (ehPressaoArterial(linha.coluna.tipo)) {
+        series.push(...seriesPressao(secao.id, linha, execucaoIds));
+        continue;
+      }
       if (!ehNumericaPreenchida(linha.coluna.tipo) && linha.coluna.tipo !== "CALCULADO") continue;
 
       const pontos = execucaoIds.map((execucaoId) => ({
@@ -338,14 +348,10 @@ export function montarSeriesNumericas(
 
       if (pontos.every((p) => p.valor === null)) continue;
 
-      const titulo = linha.campoNome
-        ? `${linha.campoNome} — ${linha.coluna.titulo}`
-        : linha.coluna.titulo;
-
       series.push({
         secaoId: secao.id,
         chave: `${linha.coluna.id}::${linha.linha}`,
-        titulo: linha.repetivel ? `${titulo} (Entrada ${linha.linha + 1})` : titulo,
+        titulo: tituloDaLinha(linha, linha.coluna.titulo),
         unidade: linha.coluna.formatacao ?? null,
         pontos,
       });
@@ -353,6 +359,29 @@ export function montarSeriesNumericas(
   }
 
   return series;
+}
+
+function tituloDaLinha(linha: LinhaComparacaoRapida, tituloColuna: string): string {
+  const titulo = linha.campoNome ? `${linha.campoNome} — ${tituloColuna}` : tituloColuna;
+  return linha.repetivel ? `${titulo} (Entrada ${linha.linha + 1})` : titulo;
+}
+
+/** Coluna PRESSAO_ARTERIAL: uma série para a sistólica e outra para a diastólica. */
+function seriesPressao(
+  secaoId: string,
+  linha: LinhaComparacaoRapida,
+  execucaoIds: string[],
+): SerieNumerica[] {
+  return COMPONENTES_PRESSAO.map((componente) => ({
+    secaoId,
+    chave: `${linha.coluna.id}::${linha.linha}::${componente}`,
+    titulo: tituloDaLinha(linha, `${linha.coluna.titulo} (${componente.toLowerCase()})`),
+    unidade: linha.coluna.formatacao || UNIDADE_PRESSAO,
+    pontos: execucaoIds.map((execucaoId) => ({
+      execucaoId,
+      valor: valorComponente(linha.valoresPorExecucaoId.get(execucaoId), componente),
+    })),
+  })).filter((serie) => serie.pontos.some((p) => p.valor !== null));
 }
 
 /** Nome + lado, para casar o mesmo item (teste/movimento) entre execuções. */

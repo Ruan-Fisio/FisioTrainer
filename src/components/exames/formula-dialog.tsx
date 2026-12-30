@@ -76,6 +76,8 @@ function valorPadrao(nome: string): string {
   const chave = normalizarTitulo(nome);
   if (chave === "idade") return "30";
   if (chave === "sexo") return "1";
+  if (chave.endsWith(".sistólica")) return "120";
+  if (chave.endsWith(".diastólica")) return "80";
   return "10";
 }
 
@@ -479,6 +481,16 @@ export function FormulaDialog({
                 onClick={() => inserir(" && ")}
               >
                 &&
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-1.5 font-mono text-xs"
+                title="OU — basta uma das partes ser verdadeira"
+                onClick={() => inserir(" || ")}
+              >
+                ||
               </Button>
               <Button
                 type="button"

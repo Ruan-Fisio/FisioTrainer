@@ -119,6 +119,9 @@ enum TipoCampoExame {
   /// Dor pela EVA (0–10), a mesma escala dos testes especiais; valor = o número,
   /// tratado como NUMERO em fórmulas e comparações (src/lib/dor-eva.ts).
   DOR_EVA
+  /// Sistólica e diastólica; valor = "120/80". Em fórmulas vira dois números,
+  /// `{Seção > Coluna.Sistólica}` e `.Diastólica` (src/lib/pressao-arterial.ts).
+  PRESSAO_ARTERIAL
   MEMBRO
   /// Nunca preenchida pela clínica — calculada ao carregar a tela a partir de
   /// `formula` (ver src/lib/exame-formula.ts). Valor nunca é gravado em

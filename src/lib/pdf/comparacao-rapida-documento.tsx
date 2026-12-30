@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { formatarDorEva } from "@/lib/dor-eva";
+import { ehPressaoArterial, formatarPressao } from "@/lib/pressao-arterial";
 import path from "node:path";
 import {
   Document,
@@ -96,6 +97,7 @@ function valorTextoPdf(
   if (!valor) return "—";
 
   if (tipo === "DOR_EVA") return formatarDorEva(valor) || "—";
+  if (ehPressaoArterial(tipo)) return formatarPressao(valor) || "—";
 
   if (tipo === "GONIOMETRIA") {
     const entries = parseGoniometriaValor(valor);

@@ -1,4 +1,4 @@
-# Exames — MULTIPLA_ESCOLHA, CALCULADO, opções automáticas, Dor (EVA), Exame Sombra
+# Exames — MULTIPLA_ESCOLHA, CALCULADO, opções automáticas, Dor (EVA), Pressão arterial, Exame Sombra
 
 ## Campos MULTIPLA_ESCOLHA (exames) — nunca serializar seleção com vírgula
 
@@ -65,7 +65,7 @@ Decisão do usuário (dez/2026): fórmulas, condições, variáveis e chaves de 
 Cada opção de uma coluna `MULTIPLA_ESCOLHA` pode ter uma condição opcional (`ExameCampoColuna.opcoesCondicionais`, `Json`: array de `{opcao, formula}`) que a marca sozinha durante a execução — ex. opção "Baixo peso" com condição `{IMC} < 18.5`. **Diferente de CALCULADO, o valor final** (a(s) opção(ões) marcada(s), serializada como qualquer `MULTIPLA_ESCOLHA`) **é gravado normalmente em `ExameExecucaoValor`** — não é recalculado do zero em cada leitura, só recalculado ao vivo durante a execução para decidir o que marcar.
 
 - **Regra "tudo ou nada" por coluna**: se qualquer opção tem condição, **todas** as opções da coluna precisam ter (validado em `validarFormulasDoExame`) — evita a coluna ficar travada (automática) com opções sem fórmula inalcançáveis. Uma coluna sem nenhuma condição continua 100% manual, comportamento inalterado.
-- **Sintaxe da condição**: `<expressão> <comparador> <expressão>` — um único comparador (`<`, `<=`, `>`, `>=`, `==`, `!=`) no nível mais externo, cada lado é uma expressão aritmética normal (mesmo parser de `+ - * / ()` do CALCULADO). Opcionalmente, várias cláusulas desse formato podem ser unidas por `&&` (E lógico) — ex: `{IMC} < 16 && {IMC} > 10`, pro caso comum de faixa mínimo/máximo — e a condição só é verdadeira se **todas** baterem. Ainda **sem `||` (OU)**, só E: uma condição composta só de conjunções, não uma expressão lógica geral. `separarClausulasE` faz o split (fora de parênteses) antes de avaliar cada cláusula; `avaliarCondicaoOpcao`/`validarSintaxeCondicao` em `src/lib/exame-formula.ts`. O `FormulaEditor` (`exame-form.tsx`) ganha um botão `&&` junto dos comparadores quando `incluirComparadores` está ligado.
+- **Sintaxe da condição**: `<expressão> <comparador> <expressão>` — um único comparador (`<`, `<=`, `>`, `>=`, `==`, `!=`) no nível mais externo, cada lado é uma expressão aritmética normal (mesmo parser de `+ - * / ()` do CALCULADO). Opcionalmente, várias cláusulas desse formato podem ser unidas por `&&` (E lógico) — ex: `{IMC} < 16 && {IMC} > 10`, pro caso comum de faixa mínimo/máximo — e a condição só é verdadeira se **todas** baterem. Alternativas podem ser unidas por `||` (OU), com precedência menor que `&&` (`A && B || C` = `(A && B) || C`); não há parênteses agrupando condições. `separarNoNivelExterno` faz o split (fora de parênteses) antes de avaliar cada cláusula; `avaliarCondicaoOpcao`/`validarSintaxeCondicao` em `src/lib/exame-formula.ts`. O `FormulaEditor` (`exame-form.tsx`) ganha os botões `&&` e `||` junto dos comparadores quando `incluirComparadores` está ligado.
 - **Intervalo `entre A e B`** (também `dentro de A e B`, qualquer caixa): cláusula `<expressão> entre <mín> e <máx>`, **limites inclusivos** (`{IMC} entre 18.5 e 24.9` ≡ `{IMC} >= 18.5 && {IMC} <= 24.9`). Cada parte é expressão aritmética normal; extremos invertidos formam a mesma faixa; combina com `&&` e funciona dentro de `SE(...)`. Para faixa com limite aberto (ex. `< 25`), use os comparadores. Implementado em `encontrarIntervalo`/`avaliarClausulaIntervalo` (`exame-formula.ts`); botão `entre` no `FormulaEditor` e no modal.
 - **Referências**: a condição pode referenciar qualquer coluna `NUMERO`/`CALCULADO` do exame (antes ou depois; em campo com múltiplas entradas, marca por entrada — ver seção CALCULADO) — reaproveita o mesmo `disponiveis`/`normalizarTitulo` de `validarFormulasDoExame`.
 - **Resolução de conflito**: em seleção única (`multiplaSelecao: false`), se duas condições baterem ao mesmo tempo, a **primeira opção na ordem cadastrada** (`coluna.opcoes`) vence — decisão explícita, não é erro. Em seleção múltipla, **todas** as opções cuja condição bater são marcadas.
@@ -212,3 +212,23 @@ Pedido do usuário: ter a mesma escala de dor dos testes especiais como **tipo d
 - **Entrada**: `EscalaEva` (`src/components/testes-especiais/escala-eva.tsx`, a mesma dos testes especiais) com `ocultarRotulo` (o título da coluna já aparece) e `onLimpar` (botão "Limpar" para desmarcar). Ocupa as duas colunas da grade do form de execução.
 - **Exibição**: `formatarDorEva` → "6 (Dor moderada)" (detalhe da execução/portal, PDF da Comparação Rápida, `/comparar` e PDF comparativo); `parseDorEva` só aceita inteiro 0–10. Classificação: `classificarEva` (`testes-especiais.ts`).
 - Migration aditiva `20261209120000_tipo_coluna_dor_eva` (`ALTER TYPE ... ADD VALUE`). E2E: `e2e/tests/exame-dor-eva.spec.ts`.
+
+## Coluna Pressão arterial — `PRESSAO_ARTERIAL`
+
+Pedido do usuário: um campo próprio para a pressão, com sistólica e diastólica, que as fórmulas consigam classificar.
+
+- **Valor gravado = `"120/80"`** (mmHg). Lógica em `src/lib/pressao-arterial.ts`; também lê o que era digitado em coluna de texto (`143x84`). Medida incompleta, fora da faixa plausível (ex. `12/8`) ou com sistólica ≤ diastólica conta como não preenchida nas fórmulas, e o campo avisa.
+- **Nas fórmulas são dois números**: `{Seção > Coluna.Sistólica}` e `{Seção > Coluna.Diastólica}` (acento opcional). `desdobrarPressao` (`exame-formula.ts`) troca a coluna por duas `NUMERO` na entrada do cálculo e da validação; o resto do motor não conhece o tipo. No rascunho, o equivalente é `titulosCitaveis` (`exame-draft.ts`).
+- **Exibição**: `formatarPressao` → "120/80"; na Comparação Rápida vira duas séries (sistólica e diastólica). Não tem valor ideal: a avaliação é pela classificação.
+- **Classificação** (Diretriz Brasileira de 2025): coluna `MULTIPLA_ESCOLHA` automática, seleção única. As condições não se sobrepõem, então a ordem das opções não importa; com sistólica e diastólica em categorias diferentes vale a **hipertensiva mais alta** (150/55 = estágio 1, não hipotensão). Trocando `S`/`D` pelas referências completas:
+
+| Opção | Condição |
+|---|---|
+| Hipotensão | `S < 90 && D < 80 \|\| D < 60 && S < 120` |
+| Normotensão | `S entre 90 e 119 && D entre 60 e 79` |
+| Pré-hipertensão | `S entre 120 e 139 && D < 90 \|\| D entre 80 e 89 && S < 140` |
+| Hipertensão estágio 1 | `S entre 140 e 159 && D < 100 \|\| D entre 90 e 99 && S < 160` |
+| Hipertensão estágio 2 | `S entre 160 e 179 && D < 110 \|\| D entre 100 e 109 && S < 180` |
+| Hipertensão estágio 3 | `S >= 180 \|\| D >= 110` |
+
+- Migration aditiva `20261230120000_tipo_coluna_pressao_arterial`. Testes: `src/lib/pressao-arterial.test.ts` (tabela inteira). E2E: `e2e/tests/exame-pressao-arterial.spec.ts`.

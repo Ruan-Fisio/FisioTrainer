@@ -77,6 +77,8 @@ import {
   type TabelaReferencia,
 } from "@/lib/tabela-referencia";
 import { CorOpcaoSelect } from "@/components/exames/cor-opcao-select";
+import { PressaoArterialField } from "@/components/exame-execucoes/pressao-arterial-field";
+import { UNIDADE_PRESSAO } from "@/lib/pressao-arterial";
 import { EscalaEva } from "@/components/testes-especiais/escala-eva";
 import { COR_OPCAO_CLASSES, ehCorOpcao } from "@/lib/cor-opcao";
 
@@ -94,6 +96,7 @@ const TIPO_COLUNA_LABELS: Record<TipoColuna, string> = {
   GONIOMETRIA: "Goniometria",
   TESTE_ESPECIAL: "Testes especiais",
   DOR_EVA: "Dor (EVA 0–10)",
+  PRESSAO_ARTERIAL: "Pressão arterial",
   CALCULADO: "Calculado (fórmula)",
 };
 
@@ -526,6 +529,9 @@ function SecaoCard({
                           const tipo = e.target.value as TipoColuna;
                           updateColuna(secaoIndex, campoIndex, colunaIndex, {
                             tipo,
+                            ...(tipo === "PRESSAO_ARTERIAL"
+                              ? { formatacao: UNIDADE_PRESSAO }
+                              : {}),
                             opcoes:
                               tipo === "MULTIPLA_ESCOLHA" &&
                               coluna.opcoes.length < 2
@@ -841,6 +847,17 @@ function SecaoCard({
                         onRenomearVariavel={onRenomearVariavel}
                       />
                     </div>
+                  )}
+
+                  {coluna.tipo === "PRESSAO_ARTERIAL" && (
+                    <p className="text-xs text-muted-foreground sm:pl-6">
+                      Nas fórmulas, cite{" "}
+                      <span className="font-mono">
+                        {`{${secao.nome.trim() || "Seção"} > ${coluna.titulo.trim() || "Coluna"}.Sistólica}`}
+                      </span>{" "}
+                      e <span className="font-mono">.Diastólica</span>. Para “e/ou”, una
+                      as condições com <span className="font-mono">||</span>.
+                    </p>
                   )}
 
                   {(coluna.tipo === "NUMERO" ||
@@ -2116,6 +2133,12 @@ function ExamePreview({ nome, secoes }: { nome: string; secoes: SecaoDraft[] }) 
                           rotulo={coluna.titulo || "Dor (EVA)"}
                           ocultarRotulo
                           value={null}
+                          disabled
+                        />
+                      ) : coluna.tipo === "PRESSAO_ARTERIAL" ? (
+                        <PressaoArterialField
+                          rotulo={coluna.titulo || "Pressão arterial"}
+                          value=""
                           disabled
                         />
                       ) : coluna.tipo === "CALCULADO" ? (

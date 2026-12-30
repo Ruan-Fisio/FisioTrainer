@@ -34,9 +34,19 @@
  * também é referenciável como `{Coluna}`: vale a soma dos pontos das opções
  * marcadas, ou fica sem valor se nada estiver marcado. Se for automática, ela
  * é resolvida sob demanda junto com as calculadas (ver `calcularColunas`).
+ *
+ * Uma coluna PRESSAO_ARTERIAL vale como duas numéricas, `{Seção > Coluna.Sistólica}`
+ * e `{Seção > Coluna.Diastólica}`: as entradas do motor (cálculo e validação) a
+ * desdobram antes de tudo (`desdobrarPressao`), e o resto só enxerga colunas NUMERO.
  */
 
 import { ehNumericaPreenchida } from "@/lib/dor-eva";
+import {
+  COMPONENTES_PRESSAO,
+  ehPressaoArterial,
+  tituloComponente,
+  valorComponente,
+} from "@/lib/pressao-arterial";
 import {
   selecionadasDoValor,
   somarPontuacao,
@@ -68,6 +78,8 @@ export type ColunaCalculo = {
   multiplaSelecao?: boolean;
   opcoesCondicionais?: OpcaoCondicional[];
   pontuacoes?: OpcaoPontuada[];
+  /** Título da coluna de origem, nas colunas criadas por `desdobrarPressao`. */
+  origem?: string;
 };
 
 export type ColunaValidavel = {
@@ -82,7 +94,42 @@ export type ColunaValidavel = {
   opcoes?: string[];
   opcoesCondicionais?: OpcaoCondicional[];
   pontuacoes?: OpcaoPontuada[];
+  /** Título da coluna de origem, nas colunas criadas por `desdobrarPressao`. */
+  origem?: string;
 };
+
+/** Troca cada coluna PRESSAO_ARTERIAL por duas NUMERO (sistólica e diastólica). */
+function desdobrarPressao<
+  C extends { id?: string; titulo: string; tipo: string; origem?: string },
+>(colunas: C[]): C[] {
+  if (!colunas.some((c) => ehPressaoArterial(c.tipo))) return colunas;
+  return colunas.flatMap((coluna) =>
+    ehPressaoArterial(coluna.tipo) && coluna.titulo.trim()
+      ? COMPONENTES_PRESSAO.map((componente) => ({
+          ...coluna,
+          ...(coluna.id === undefined ? {} : { id: `${coluna.id}::${componente}` }),
+          titulo: tituloComponente(coluna.titulo, componente),
+          tipo: "NUMERO",
+          origem: coluna.titulo.trim(),
+        }))
+      : [coluna],
+  );
+}
+
+/** Lê o valor de uma coluna, entendendo os ids criados por `desdobrarPressao`. */
+function lerComPressao<A extends unknown[]>(
+  ler: (colunaId: string, ...resto: A) => string | undefined,
+): (colunaId: string, ...resto: A) => string | undefined {
+  return (colunaId, ...resto) => {
+    for (const componente of COMPONENTES_PRESSAO) {
+      const sufixo = `::${componente}`;
+      if (!colunaId.endsWith(sufixo)) continue;
+      const valor = valorComponente(ler(colunaId.slice(0, -sufixo.length), ...resto), componente);
+      return valor === null ? undefined : String(valor);
+    }
+    return ler(colunaId, ...resto);
+  };
+}
 
 /** MULTIPLA_ESCOLHA com pontuação por opção — referenciável como número. */
 function ehPontuada(coluna: { tipo: string; pontuacoes?: OpcaoPontuada[] }): boolean {
@@ -223,9 +270,13 @@ export function variaveisDoPaciente(dados?: DadosPacienteFormula | null): Map<st
 }
 
 /** Chave de comparação de nomes: sem diferença de caixa nem de espaço em volta
- * do `>` (`{Seção>Peso}` = `{seção > peso}`). */
+ * do `>` (`{Seção>Peso}` = `{seção > peso}`); `.sistolica`/`.diastolica` valem sem acento. */
 export function normalizarTitulo(titulo: string): string {
-  return titulo.trim().toLowerCase().replace(/\s*>\s*/g, " > ");
+  return titulo
+    .trim()
+    .toLowerCase()
+    .replace(/\s*>\s*/g, " > ")
+    .replace(/\.(sist|diast)olica(?=\)?$)/, ".$1ólica");
 }
 
 /** Como uma coluna é citada numa fórmula: `Seção > Coluna` (sem as chaves). */
@@ -446,13 +497,17 @@ function rotulosDeColunas(
   }
   for (const c of comSecao) {
     const repetido = (vezes.get(normalizarTitulo(c.titulo)) ?? 0) > 1;
-    rotulos.set(chaveColuna(c), repetido ? `${c.titulo.trim()} (${c.secao!.trim()})` : c.titulo.trim());
+    const nome = c.origem ?? c.titulo.trim();
+    rotulos.set(chaveColuna(c), repetido ? `${nome} (${c.secao!.trim()})` : nome);
   }
   return rotulos;
 }
 
 function formatarLista(nomesOriginais: string[], rotulos?: RotulosFaltando): string {
-  const nomes = nomesOriginais.map((n) => rotulos?.get(normalizarTitulo(n)) ?? n);
+  // Sem repetir: sistólica e diastólica têm o rótulo da mesma coluna.
+  const nomes = [
+    ...new Set(nomesOriginais.map((n) => rotulos?.get(normalizarTitulo(n)) ?? n)),
+  ];
   if (nomes.length === 1) return nomes[0];
   return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
 }
@@ -621,16 +676,15 @@ function validarSintaxe(formula: string): boolean {
  * `{IMC} < 16 && {IMC} > 10` — cada cláusula é `<expressão> <comparador>
  * <expressão>` (um único comparador no nível mais externo, fora de
  * parênteses) e a condição inteira só é verdadeira se TODAS as cláusulas
- * forem. Não há `||` (OU) — só E, que já cobre o caso comum de faixa
- * (mínimo E máximo); um comparador só (sem `&&`) continua funcionando igual.
+ * forem. Alternativas unidas por `||` (OU) têm precedência menor que `&&`:
+ * `A && B || C` é `(A && B) || C`. Um comparador só continua funcionando igual.
  */
 const COMPARADORES = ["<=", ">=", "==", "!=", "<", ">"] as const;
 type Comparador = (typeof COMPARADORES)[number];
 
-/** Divide no `&&` do nível mais externo (fora de parênteses) — cada pedaço é
- * uma cláusula de comparação independente. Sem `&&` no nível externo, devolve
- * a expressão inteira como cláusula única. */
-function separarClausulasE(expressao: string): string[] {
+/** Divide no operador (`&&` ou `||`) do nível mais externo, fora de parênteses. Sem
+ * ele no nível externo, devolve a expressão inteira como parte única. */
+function separarNoNivelExterno(expressao: string, operador: "&&" | "||"): string[] {
   const clausulas: string[] = [];
   let profundidade = 0;
   let inicio = 0;
@@ -638,7 +692,7 @@ function separarClausulasE(expressao: string): string[] {
     const c = expressao[i];
     if (c === "(") profundidade++;
     else if (c === ")") profundidade--;
-    else if (profundidade === 0 && expressao.startsWith("&&", i)) {
+    else if (profundidade === 0 && expressao.startsWith(operador, i)) {
       clausulas.push(expressao.slice(inicio, i));
       i++;
       inicio = i + 1;
@@ -780,10 +834,20 @@ function avaliarClausulaComparador(expressao: string): ResultadoCondicao {
   return { valor: avaliarComparador(comparador.op, valorEsquerda, valorDireita) };
 }
 
-/** Avalia a condição inteira — uma cláusula só, ou várias unidas por `&&`
- * (todas precisam ser verdadeiras). Para no primeiro erro/cláusula falsa. */
+/** Avalia a condição inteira: basta uma alternativa de `||` ser verdadeira. Um erro
+ * em qualquer alternativa avaliada antes disso é devolvido. */
 function avaliarCondicaoSubstituida(expressao: string): ResultadoCondicao {
-  const clausulas = separarClausulasE(expressao);
+  for (const alternativa of separarNoNivelExterno(expressao, "||")) {
+    const resultado = avaliarConjuncao(alternativa);
+    if ("erro" in resultado || resultado.valor) return resultado;
+  }
+  return { valor: false };
+}
+
+/** Uma cláusula só, ou várias unidas por `&&` (todas precisam ser verdadeiras).
+ * Para no primeiro erro/cláusula falsa. */
+function avaliarConjuncao(expressao: string): ResultadoCondicao {
+  const clausulas = separarNoNivelExterno(expressao, "&&");
   for (const clausula of clausulas) {
     const resultado = avaliarClausulaComparador(clausula);
     if ("erro" in resultado) return resultado;
@@ -794,10 +858,13 @@ function avaliarCondicaoSubstituida(expressao: string): ResultadoCondicao {
 
 function validarSintaxeCondicao(formula: string): boolean {
   const substituida = canonizarAgregacoes(formula).replace(TOKEN_REGEX, "1");
-  const resultado = avaliarCondicaoSubstituida(substituida);
-  // Com `1` no lugar de cada referência, um `SE` de tabela de referência cai no
-  // `1/0` final (nenhuma faixa bate) — não é erro de sintaxe, só valor não finito.
-  return "valor" in resultado || resultado.erro.includes("divisão por zero");
+  // Cada alternativa em separado: a primeira verdadeira esconderia um erro nas outras.
+  return separarNoNivelExterno(substituida, "||").every((alternativa) => {
+    const resultado = avaliarConjuncao(alternativa);
+    // Com `1` no lugar de cada referência, um `SE` de tabela de referência cai no
+    // `1/0` final (nenhuma faixa bate) — não é erro de sintaxe, só valor não finito.
+    return "valor" in resultado || resultado.erro.includes("divisão por zero");
+  });
 }
 
 /**
@@ -900,12 +967,12 @@ export function calcularColunas<L extends string | number = string | number>(
   valoresDoExame: Map<string, number>;
 } {
   return calcularEscopo(
-    colunas,
-    valorBruto,
+    desdobrarPressao(colunas),
+    lerComPressao(valorBruto),
     variaveisDoPaciente(paciente),
     variaveis,
     false,
-    linhas,
+    linhas && { ...linhas, valor: lerComPressao(linhas.valor) },
   );
 }
 
@@ -938,7 +1005,8 @@ export function calcularLinhasRepetiveis<L extends string | number>(
   opcoesAutomaticas: Map<string, ResultadoOpcoesAutomaticas>;
 } {
   const colunasPorCampo = new Map<string, ColunaCalculo[]>();
-  for (const coluna of colunas) {
+  const lerValor = lerComPressao(valorBruto);
+  for (const coluna of desdobrarPressao(colunas)) {
     if (!coluna.repetivel || coluna.campoId === undefined) continue;
     const doCampo = colunasPorCampo.get(coluna.campoId);
     if (doCampo) doCampo.push(coluna);
@@ -953,7 +1021,7 @@ export function calcularLinhasRepetiveis<L extends string | number>(
     for (const linha of linhasDoCampo(campoId)) {
       const resultado = calcularEscopo(
         daEntrada,
-        (colunaId) => valorBruto(colunaId, linha),
+        (colunaId) => lerValor(colunaId, linha),
         new Map(valoresDoExame),
         variaveis,
         true,
@@ -1258,8 +1326,21 @@ export type ErroValidacaoFormula = {
   variavelIndex?: number;
 };
 
-/** Coluna citada sem a seção (formato antigo `{Peso}`): sugere como escrever. */
+/** Coluna citada sem a seção (formato antigo `{Peso}`), ou pressão arterial citada
+ * sem dizer qual medida: sugere como escrever. */
 function dicaDeSecao(colunas: ColunaValidavel[], nome: string): string {
+  const medidas = colunas.filter(
+    (c) =>
+      c.origem !== undefined &&
+      [c.origem, referenciaColuna(c.secao ?? "", c.origem)].some(
+        (citada) => normalizarTitulo(citada) === normalizarTitulo(nome),
+      ),
+  );
+  if (medidas.length > 0) {
+    const citar = (c: ColunaValidavel) =>
+      `{${c.secao === undefined ? c.titulo : referenciaColuna(c.secao, c.titulo)}}`;
+    return ` — diga qual medida da pressão: ${medidas.map(citar).join(" ou ")}`;
+  }
   if (dividirAlvo(nome)) return "";
   const chave = normalizarTitulo(nome);
   const exemplos = new Set<string>();
@@ -1389,6 +1470,19 @@ function validarVariaveis(
 export function validarFormulasDoExameDetalhado(
   colunas: ColunaValidavel[],
   variaveis: VariavelExame[] = [],
+): ErroValidacaoFormula | null {
+  // Pressão arterial vira duas colunas: o índice do erro volta para a de origem.
+  const partes = colunas.map((coluna) => desdobrarPressao([coluna]));
+  const indiceOriginal = partes.flatMap((lista, i) => lista.map(() => i));
+  const erro = validarColunasDesdobradas(partes.flat(), variaveis);
+  return erro && erro.colunaIndex >= 0
+    ? { ...erro, colunaIndex: indiceOriginal[erro.colunaIndex] }
+    : erro;
+}
+
+function validarColunasDesdobradas(
+  colunas: ColunaValidavel[],
+  variaveis: VariavelExame[],
 ): ErroValidacaoFormula | null {
   const erroVariavel = validarVariaveis(variaveis, colunas);
   if (erroVariavel) return erroVariavel;

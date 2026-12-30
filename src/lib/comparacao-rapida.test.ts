@@ -562,3 +562,31 @@ describe("montarSeriesNumericas — Testes Especiais e Goniometria", () => {
     ]);
   });
 });
+
+describe("montarSeriesNumericas — Pressão arterial", () => {
+  it("vira uma série de sistólica e outra de diastólica", () => {
+    const series = montarSeriesNumericas(
+      [
+        {
+          id: "s",
+          nome: "Sinais Vitais",
+          linhas: [
+            {
+              campoId: "c",
+              campoNome: "",
+              linha: 0,
+              repetivel: false,
+              coluna: coluna("pa", "PA", "PRESSAO_ARTERIAL"),
+              valoresPorExecucaoId: new Map([["e1", "150/95"], ["e2", "120/80"], ["e3", "120/"]]),
+            },
+          ],
+        },
+      ],
+      ["e1", "e2", "e3"],
+    );
+    expect(series.map((s) => [s.titulo, s.unidade, s.pontos.map((p) => p.valor)])).toEqual([
+      ["PA (sistólica)", "mmHg", [150, 120, null]],
+      ["PA (diastólica)", "mmHg", [95, 80, null]],
+    ]);
+  });
+});

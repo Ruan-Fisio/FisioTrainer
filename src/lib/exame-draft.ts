@@ -4,6 +4,7 @@
 
 import { coresPersistidasParaAlinhar } from "@/lib/cor-opcao";
 import { ehNumericaPreenchida } from "@/lib/dor-eva";
+import { COMPONENTES_PRESSAO, ehPressaoArterial, tituloComponente } from "@/lib/pressao-arterial";
 import {
   normalizarTitulo,
   parseVariaveis,
@@ -32,6 +33,7 @@ export type TipoColunaDraft =
   | "GONIOMETRIA"
   | "TESTE_ESPECIAL"
   | "DOR_EVA"
+  | "PRESSAO_ARTERIAL"
   | "CALCULADO";
 /**
  * Colunas "de biblioteca" (Goniometria, Testes Especiais) guardam uma lista de itens
@@ -81,6 +83,17 @@ function ehColunaNumerica(coluna: ColunaDraft): boolean {
   );
 }
 
+/** Títulos com que a coluna é citada numa fórmula: nenhum se não é numérica, dois
+ * (`X.Sistólica`, `X.Diastólica`) se é pressão arterial. */
+function titulosCitaveis(coluna: ColunaDraft): string[] {
+  const titulo = coluna.titulo.trim();
+  if (!titulo) return [];
+  if (ehPressaoArterial(coluna.tipo)) {
+    return COMPONENTES_PRESSAO.map((componente) => tituloComponente(titulo, componente));
+  }
+  return ehColunaNumerica(coluna) ? [titulo] : [];
+}
+
 /** Referências (`Seção > Coluna`) que a fórmula de uma coluna pode usar (ver
  * src/lib/exame-formula.ts): colunas Número/Calculado/Pontuação de campos
  * não-repetíveis de todo o exame (antes ou depois) e as do próprio campo, mesmo
@@ -100,12 +113,12 @@ export function colunasReferenciaveis(
         if (
           !propria &&
           (!campo.repetivel || mesmoCampo) &&
-          ehColunaNumerica(coluna) &&
-          coluna.titulo.trim() &&
           secao.nome.trim()
         ) {
-          const referencia = referenciaColuna(secao.nome, coluna.titulo);
-          nomes.set(normalizarTitulo(referencia), referencia);
+          for (const titulo of titulosCitaveis(coluna)) {
+            const referencia = referenciaColuna(secao.nome, titulo);
+            nomes.set(normalizarTitulo(referencia), referencia);
+          }
         }
       }),
     ),
@@ -122,8 +135,9 @@ export function chavesDeTabelaDisponiveis(secoes: SecaoDraft[]): string[] {
     for (const campo of secao.campos) {
       if (campo.repetivel) continue;
       for (const c of campo.colunas) {
-        if ((ehNumericaPreenchida(c.tipo) || c.tipo === "CALCULADO") && c.titulo.trim()) {
-          const referencia = referenciaColuna(secao.nome, c.titulo);
+        if (c.tipo === "MULTIPLA_ESCOLHA") continue;
+        for (const titulo of titulosCitaveis(c)) {
+          const referencia = referenciaColuna(secao.nome, titulo);
           nomes.set(normalizarTitulo(referencia), referencia);
         }
       }
@@ -140,12 +154,12 @@ export function alvosDeAgregacao(secoes: SecaoDraft[]): string[] {
   for (const secao of secoes) {
     for (const campo of secao.campos) {
       for (const coluna of campo.colunas) {
-        const titulo = coluna.titulo.trim();
-        if (!titulo || !ehColunaNumerica(coluna)) continue;
-        porColuna.set(normalizarTitulo(titulo), titulo);
-        if (secao.nome.trim()) {
-          const alvo = `${secao.nome.trim()} > ${titulo}`;
-          porSecao.set(normalizarTitulo(alvo), alvo);
+        for (const titulo of titulosCitaveis(coluna)) {
+          porColuna.set(normalizarTitulo(titulo), titulo);
+          if (secao.nome.trim()) {
+            const alvo = `${secao.nome.trim()} > ${titulo}`;
+            porSecao.set(normalizarTitulo(alvo), alvo);
+          }
         }
       }
     }
@@ -188,8 +202,7 @@ function tituloEmUso(
         campo.colunas.some(
           (c, coi) =>
             !(exceto && si === exceto.secaoIndex && ci === exceto.campoIndex && coi === exceto.colunaIndex) &&
-            ehColunaNumerica(c) &&
-            normalizarTitulo(c.titulo) === chave,
+            titulosCitaveis(c).some((t) => normalizarTitulo(t) === chave),
         ),
       ),
   );
@@ -226,6 +239,30 @@ export function renomearColunaNoExame<E extends ExameRenomeavel>(
   antigo: string,
   novo: string,
 ): E {
+  const coluna =
+    exame.secoes[origem.secaoIndex]?.campos[origem.campoIndex]?.colunas[origem.colunaIndex];
+  if (!coluna || !ehPressaoArterial(coluna.tipo)) {
+    return renomearTituloNoExame(exame, origem, antigo, novo);
+  }
+  if (!antigo.trim() || !novo.trim()) return exame;
+  return COMPONENTES_PRESSAO.reduce(
+    (atual, componente) =>
+      renomearTituloNoExame(
+        atual,
+        origem,
+        tituloComponente(antigo, componente),
+        tituloComponente(novo, componente),
+      ),
+    exame,
+  );
+}
+
+function renomearTituloNoExame<E extends ExameRenomeavel>(
+  exame: E,
+  origem: OrigemColuna,
+  antigo: string,
+  novo: string,
+): E {
   const { secoes } = exame;
   const secao = secoes[origem.secaoIndex];
   if (!secao || !normalizarTitulo(antigo) || !novo.trim()) return exame;
@@ -247,8 +284,8 @@ export function renomearColunaNoExame<E extends ExameRenomeavel>(
         !ehOrigem &&
         si === origem.secaoIndex &&
         campo.repetivel &&
-        campo.colunas.some(
-          (c) => ehColunaNumerica(c) && normalizarTitulo(c.titulo) === chaveAntiga,
+        campo.colunas.some((c) =>
+          titulosCitaveis(c).some((t) => normalizarTitulo(t) === chaveAntiga),
         );
       const diretas = ehOrigem || (!origemRepetivel && !temPropria);
       return {
@@ -299,15 +336,14 @@ export function renomearSecaoNoExame<E extends ExameRenomeavel>(
     secoes
       .filter((s, si) => si !== secaoIndex && normalizarTitulo(s.nome) === chaveAntiga)
       .flatMap((s) => s.campos.flatMap((c) => c.colunas))
-      .filter(ehColunaNumerica)
-      .map((c) => normalizarTitulo(c.titulo)),
+      .flatMap(titulosCitaveis)
+      .map(normalizarTitulo),
   );
   const titulos = [
     ...new Set(
       secao.campos
         .flatMap((c) => c.colunas)
-        .filter((c) => ehColunaNumerica(c) && c.titulo.trim())
-        .map((c) => c.titulo.trim())
+        .flatMap(titulosCitaveis)
         .filter((t) => !titulosDeOutras.has(normalizarTitulo(t))),
     ),
   ];

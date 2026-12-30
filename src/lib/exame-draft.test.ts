@@ -320,3 +320,35 @@ describe("agregações no rascunho", () => {
     expect(formula(r.secoes, 0, 1, 0)).toBe("SOMA({Valor}) + SOMA({Seção 1 > Nota})");
   });
 });
+
+describe("pressão arterial no rascunho", () => {
+  const lista = (): SecaoDraft[] => [
+    {
+      nome: "SV",
+      campos: [
+        {
+          nome: "",
+          repetivel: false,
+          identificarMembro: false,
+          colunas: [
+            coluna("PA", "PRESSAO_ARTERIAL"),
+            coluna("Diferença", "CALCULADO", "{SV > PA.Sistólica} - {SV > PA.Diastólica}"),
+          ],
+        },
+      ],
+    },
+  ];
+
+  it("é oferecida como sistólica e diastólica", () => {
+    expect(colunasReferenciaveis(lista(), 0, 0, 1)).toEqual(["SV > PA.Sistólica", "SV > PA.Diastólica"]);
+    expect(chavesDeTabelaDisponiveis(lista())).toContain("SV > PA.Sistólica");
+    expect(alvosDeAgregacao(lista())).toContain("PA.Diastólica");
+  });
+
+  it("renomear a coluna ou a seção acompanha nas fórmulas", () => {
+    const r = renomearColuna(exame(lista()), { secaoIndex: 0, campoIndex: 0, colunaIndex: 0 }, "Pressão");
+    expect(formula(r.secoes, 0, 1)).toBe("{SV > Pressão.Sistólica} - {SV > Pressão.Diastólica}");
+    const s = renomearSecao(exame(lista()), 0, "Sinais");
+    expect(formula(s.secoes, 0, 1)).toBe("{Sinais > PA.Sistólica} - {Sinais > PA.Diastólica}");
+  });
+});

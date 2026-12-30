@@ -23,6 +23,7 @@ export const exameColunaSchema = z
       "GONIOMETRIA",
       "TESTE_ESPECIAL",
       "DOR_EVA",
+      "PRESSAO_ARTERIAL",
       "MEMBRO",
       "CALCULADO",
     ]),

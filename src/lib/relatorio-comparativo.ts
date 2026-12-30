@@ -1,5 +1,6 @@
 import { parseGoniometriaValor } from "@/lib/goniometria";
 import { ehNumericaPreenchida, formatarDorEva } from "@/lib/dor-eva";
+import { ehPressaoArterial, formatarPressao } from "@/lib/pressao-arterial";
 import { itensResultadoTeste, parseTestesEspeciaisValor } from "@/lib/teste-especial-valor";
 import { formatarDataSemHora } from "@/lib/format";
 import { formatarIdade } from "@/lib/idade";
@@ -246,6 +247,7 @@ export function calcularDistancia(
 function textoDoValor(tipo: string, raw: string | null | undefined): string | null {
   if (!raw) return null;
   if (tipo === "DOR_EVA") return formatarDorEva(raw) || raw;
+  if (ehPressaoArterial(tipo)) return formatarPressao(raw);
   return raw;
 }
 
