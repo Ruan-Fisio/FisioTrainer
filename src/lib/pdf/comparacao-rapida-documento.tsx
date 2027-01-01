@@ -1,4 +1,7 @@
 import fs from "node:fs";
+import { Fragment, type ReactNode } from "react";
+import { CartaoPdf } from "@/lib/pdf/cartao-pdf";
+import { estimarAlturaLinha, quebrarPalavras } from "@/lib/pdf/quebra-pagina";
 import { formatarDorEva } from "@/lib/dor-eva";
 import { ehPressaoArterial, formatarPressao } from "@/lib/pressao-arterial";
 import path from "node:path";
@@ -39,6 +42,7 @@ const CORES = {
 const styles = StyleSheet.create({
   page: {
     padding: 32,
+    paddingBottom: 48, // reserva o rodapé fixo
     fontSize: 9,
     color: CORES.texto,
     fontFamily: "Helvetica",
@@ -51,14 +55,6 @@ const styles = StyleSheet.create({
     borderBottomColor: CORES.primary,
   },
   titulo: { fontSize: 14, fontWeight: 700 },
-  card: { marginTop: 14, borderWidth: 1, borderColor: CORES.borda },
-  cardTitulo: {
-    fontSize: 10,
-    fontWeight: 700,
-    padding: 8,
-    backgroundColor: CORES.primary,
-    color: "#ffffff",
-  },
   tabelaHeader: {
     flexDirection: "row",
     backgroundColor: "#f3f4f6",
@@ -66,13 +62,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   tabelaHeaderCel: { fontWeight: 700, fontSize: 8, color: CORES.mutedTexto },
-  tabelaLinha: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    borderBottomColor: CORES.borda,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-  },
   footer: {
     position: "absolute",
     bottom: 20,
@@ -84,7 +73,13 @@ const styles = StyleSheet.create({
     fontSize: 7,
     color: CORES.mutedTexto,
   },
-  carimbo: { position: "absolute", bottom: 50, left: 32, right: 32, alignItems: "center" },
+  // No fluxo (empurrado para o pé da página): nunca fica por cima do conteúdo.
+  carimbo: {
+    flexGrow: 1,
+    justifyContent: "flex-end",
+    alignItems: "center",
+    paddingTop: 24,
+  },
   carimboNome: { fontSize: 9, fontWeight: 400, textAlign: "center" },
   carimboRegistro: { marginTop: 2, fontSize: 8, color: CORES.mutedTexto, textAlign: "center" },
 });
@@ -128,52 +123,84 @@ type ExecucaoLabel = { id: string; label: string };
 function SecaoTabelaRapida({
   secao,
   execucoes,
+  grafico,
 }: {
   secao: SecaoComparacaoRapida;
   execucoes: ExecucaoLabel[];
+  /** 1º gráfico da seção: preso à última linha, nunca vai sozinho para a página seguinte. */
+  grafico?: ReactNode;
 }) {
   const colCampoWidth = 32;
   const colValorWidth = (100 - colCampoWidth) / execucoes.length;
+  const colCampoStyle = { width: `${colCampoWidth}%`, paddingRight: 6 };
+  const colValorStyle = { width: `${colValorWidth}%`, paddingRight: 4 };
 
   return (
-    <View style={styles.card} wrap={false}>
-      <Text style={styles.cardTitulo}>{secao.nome}</Text>
-      <View style={styles.tabelaHeader}>
-        <Text style={[styles.tabelaHeaderCel, { width: `${colCampoWidth}%` }]}>
-          Campo
-        </Text>
-        {execucoes.map((execucao) => (
-          <Text
-            key={execucao.id}
-            style={[styles.tabelaHeaderCel, { width: `${colValorWidth}%` }]}
-          >
-            {execucao.label}
-          </Text>
-        ))}
-      </View>
-      {secao.linhas.map((linha) => (
-        <View key={`${linha.coluna.id}::${linha.linha}`} style={styles.tabelaLinha}>
-          <View style={{ width: `${colCampoWidth}%` }}>
-            <Text style={{ fontWeight: 700 }}>{linha.coluna.titulo}</Text>
-            {(linha.campoNome || linha.repetivel) && (
-              <Text style={{ color: CORES.mutedTexto, fontSize: 7, marginTop: 2 }}>
-                {linha.campoNome}
-                {linha.repetivel ? ` — Entrada ${linha.linha + 1}` : ""}
-              </Text>
-            )}
-          </View>
+    <CartaoPdf
+      titulo={secao.nome}
+      anexo={grafico}
+      alturaAnexo={grafico ? ALTURA_GRAFICO : 0}
+      cabecalho={
+        <View style={styles.tabelaHeader}>
+          <Text style={[styles.tabelaHeaderCel, colCampoStyle]}>Campo</Text>
           {execucoes.map((execucao) => (
-            <Text key={execucao.id} style={{ width: `${colValorWidth}%` }}>
-              {valorTextoPdf(
-                linha.coluna.tipo,
-                linha.coluna.multiplaSelecao,
-                linha.valoresPorExecucaoId.get(execucao.id),
-              )}
+            <Text key={execucao.id} style={[styles.tabelaHeaderCel, colValorStyle]}>
+              {execucao.label}
             </Text>
           ))}
         </View>
-      ))}
-    </View>
+      }
+      linhas={secao.linhas.map((linha) => {
+        const contexto =
+          linha.campoNome || linha.repetivel
+            ? `${linha.campoNome}${linha.repetivel ? ` — Entrada ${linha.linha + 1}` : ""}`
+            : null;
+        const valores = execucoes.map((execucao) => ({
+          id: execucao.id,
+          texto: valorTextoPdf(
+            linha.coluna.tipo,
+            linha.coluna.multiplaSelecao,
+            linha.valoresPorExecucaoId.get(execucao.id),
+          ),
+        }));
+        return {
+          chave: `${linha.coluna.id}::${linha.linha}`,
+          altura: estimarAlturaLinha([
+            { texto: `${linha.coluna.titulo}\n${contexto ?? ""}`, largura: colCampoWidth },
+            ...valores.map((v) => ({ texto: v.texto, largura: colValorWidth })),
+          ]),
+          conteudo: (
+            <>
+              <View style={colCampoStyle}>
+                <Text
+                  style={{ fontWeight: 700 }}
+                  hyphenationCallback={quebrarPalavras(colCampoWidth)}
+                >
+                  {linha.coluna.titulo}
+                </Text>
+                {contexto && (
+                  <Text
+                    style={{ color: CORES.mutedTexto, fontSize: 7, marginTop: 2 }}
+                    hyphenationCallback={quebrarPalavras(colCampoWidth, 7)}
+                  >
+                    {contexto}
+                  </Text>
+                )}
+              </View>
+              {valores.map((v) => (
+                <Text
+                  key={v.id}
+                  style={colValorStyle}
+                  hyphenationCallback={quebrarPalavras(colValorWidth)}
+                >
+                  {v.texto}
+                </Text>
+              ))}
+            </>
+          ),
+        };
+      })}
+    />
   );
 }
 
@@ -183,6 +210,8 @@ const CHART_PAD_RIGHT = 8;
 const CHART_PAD_TOP = 14;
 const CHART_LABEL_ALTURA = 16;
 const CHART_EIXO_TICK = 3;
+/** Altura aproximada do bloco do gráfico (título + unidade + SVG + padding). */
+const ALTURA_GRAFICO = CHART_PAD_TOP + CHART_HEIGHT + CHART_LABEL_ALTURA + 45;
 
 function arredondar(v: number) {
   return Math.round(v * 100) / 100;
@@ -479,24 +508,24 @@ export function ComparacaoRapidaPdfDocument({
         )}
 
         {/* Cada seção: tabela e, logo abaixo, os gráficos dos campos escolhidos dela. */}
-        <View style={{ marginTop: 4 }}>
-          {secoes.map((secao) => {
-            const [primeiro, ...demais] = graficosPorSecao.get(secao.id) ?? [];
-            const labels = execucoes.map((e) => e.label);
-            return (
-              <View key={secao.id}>
-                {/* Tabela presa ao 1º gráfico: o gráfico nunca vai sozinho para a página seguinte. */}
-                <View wrap={false}>
-                  <SecaoTabelaRapida secao={secao} execucoes={execucoes} />
-                  {primeiro && <GraficoLinha serie={primeiro} execucoesLabels={labels} />}
-                </View>
-                {demais.map((serie) => (
-                  <GraficoLinha key={serie.chave} serie={serie} execucoesLabels={labels} />
-                ))}
-              </View>
-            );
-          })}
-        </View>
+        {secoes.map((secao) => {
+          const [primeiro, ...demais] = graficosPorSecao.get(secao.id) ?? [];
+          const labels = execucoes.map((e) => e.label);
+          return (
+            <Fragment key={secao.id}>
+              <SecaoTabelaRapida
+                secao={secao}
+                execucoes={execucoes}
+                grafico={
+                  primeiro && <GraficoLinha serie={primeiro} execucoesLabels={labels} />
+                }
+              />
+              {demais.map((serie) => (
+                <GraficoLinha key={serie.chave} serie={serie} execucoesLabels={labels} />
+              ))}
+            </Fragment>
+          );
+        })}
 
         <Carimbo profissional={profissional ?? null} />
 

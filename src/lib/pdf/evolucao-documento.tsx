@@ -8,6 +8,8 @@ import {
   Image,
   StyleSheet,
 } from "@react-pdf/renderer";
+import { CartaoPdf } from "@/lib/pdf/cartao-pdf";
+import { estimarAlturaTexto, quebrarPalavras } from "@/lib/pdf/quebra-pagina";
 
 const CORES = {
   primary: "#1d3b86",
@@ -19,6 +21,7 @@ const CORES = {
 const styles = StyleSheet.create({
   page: {
     padding: 32,
+    paddingBottom: 48, // reserva o rodapé fixo
     fontSize: 9,
     color: CORES.texto,
     fontFamily: "Helvetica",
@@ -45,7 +48,7 @@ const styles = StyleSheet.create({
     color: "#ffffff",
   },
   cardBody: { padding: 8 },
-  campo: { marginBottom: 8 },
+  campo: { width: "100%" },
   campoLabel: {
     fontSize: 8,
     fontWeight: 700,
@@ -68,12 +71,12 @@ const styles = StyleSheet.create({
     fontSize: 7,
     color: CORES.mutedTexto,
   },
+  // No fluxo (empurrado para o pé da página): nunca fica por cima do conteúdo.
   carimbo: {
-    position: "absolute",
-    bottom: 50,
-    left: 32,
-    right: 32,
+    flexGrow: 1,
+    justifyContent: "flex-end",
     alignItems: "center",
+    paddingTop: 24,
   },
   carimboNome: {
     fontSize: 9,
@@ -94,11 +97,33 @@ export type ProfissionalInfo = {
   crefito?: string | null;
 } | null;
 
-function Campo({ label, valor }: { label: string; valor: string }) {
+/** Cartão só de textos livres: cresce (e quebra de página) conforme o tamanho deles. */
+function CartaoTextos({
+  titulo,
+  campos,
+}: {
+  titulo: string;
+  campos: { label?: string; valor: string }[];
+}) {
+  return (
+    <CartaoPdf
+      titulo={titulo}
+      linhas={campos.map((campo, i) => ({
+        chave: String(i),
+        altura: estimarAlturaTexto({ texto: campo.valor, largura: 100 }) + 25,
+        conteudo: <Campo {...campo} />,
+      }))}
+    />
+  );
+}
+
+function Campo({ label, valor }: { label?: string; valor: string }) {
   return (
     <View style={styles.campo}>
-      <Text style={styles.campoLabel}>{label}</Text>
-      <Text style={styles.campoValor}>{valor || "—"}</Text>
+      {label && <Text style={styles.campoLabel}>{label}</Text>}
+      <Text style={styles.campoValor} hyphenationCallback={quebrarPalavras(100)}>
+        {valor || "—"}
+      </Text>
     </View>
   );
 }
@@ -167,13 +192,13 @@ export function EvolucaoPdfDocument({
           <Text style={styles.subtitulo}>{dataFormatada}</Text>
         </View>
 
-        <View style={styles.card} wrap={false}>
-          <Text style={styles.cardTitulo}>Histórico</Text>
-          <View style={styles.cardBody}>
-            <Campo label="HDP (Histórico da Doença Pregressa)" valor={hdp} />
-            <Campo label="HDA (Histórico da Doença Atual)" valor={hda} />
-          </View>
-        </View>
+        <CartaoTextos
+          titulo="Histórico"
+          campos={[
+            { label: "HDP (Histórico da Doença Pregressa)", valor: hdp },
+            { label: "HDA (Histórico da Doença Atual)", valor: hda },
+          ]}
+        />
 
         <View style={styles.card} wrap={false}>
           <Text style={styles.cardTitulo}>Sinais Vitais</Text>
@@ -202,21 +227,16 @@ export function EvolucaoPdfDocument({
         </View>
 
         {auscultaPulmonar && (
-          <View style={styles.card} wrap={false}>
-            <Text style={styles.cardTitulo}>Ausculta Pulmonar</Text>
-            <View style={styles.cardBody}>
-              <Text style={styles.campoValor}>{auscultaPulmonar}</Text>
-            </View>
-          </View>
+          <CartaoTextos titulo="Ausculta Pulmonar" campos={[{ valor: auscultaPulmonar }]} />
         )}
 
-        <View style={styles.card} wrap={false}>
-          <Text style={styles.cardTitulo}>Evolução</Text>
-          <View style={styles.cardBody}>
-            <Campo label="Evolução" valor={evolucao} />
-            <Campo label="Conduta" valor={conduta} />
-          </View>
-        </View>
+        <CartaoTextos
+          titulo="Evolução"
+          campos={[
+            { label: "Evolução", valor: evolucao },
+            { label: "Conduta", valor: conduta },
+          ]}
+        />
 
         <Carimbo profissional={profissional} />
 

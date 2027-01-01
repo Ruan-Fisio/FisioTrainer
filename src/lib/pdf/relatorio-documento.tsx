@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Fragment } from "react";
 import {
   Document,
   Page,
@@ -19,6 +20,8 @@ import {
 } from "@/lib/relatorio-comparativo";
 import { encaixarNaCaixa, montarBlocosRelatorio } from "@/lib/relatorio-imagens";
 import type { AnexosRelatorio, ImagemRelatorio } from "@/lib/pdf/imagens-relatorio";
+import { CartaoPdf } from "@/lib/pdf/cartao-pdf";
+import { estimarAlturaLinha, estimarAlturaTexto, quebrarPalavras } from "@/lib/pdf/quebra-pagina";
 import { AnotacoesPdf } from "@/lib/pdf/anotacoes-pdf";
 
 const CORES = {
@@ -38,6 +41,7 @@ const CORES = {
 const styles = StyleSheet.create({
   page: {
     padding: 32,
+    paddingBottom: 48, // reserva o rodapé fixo
     fontSize: 9,
     color: CORES.texto,
     fontFamily: "Helvetica",
@@ -62,14 +66,7 @@ const styles = StyleSheet.create({
     backgroundColor: CORES.primary,
     color: "#ffffff",
   },
-  linha: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    borderBottomColor: CORES.borda,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-  },
-  linhaLabel: { width: "33%", fontWeight: 700, color: CORES.primary },
+  linhaLabel: { width: "33%", paddingRight: 6, fontWeight: 700, color: CORES.primary },
   linhaValor: { width: "67%" },
   tabelaHeader: {
     flexDirection: "row",
@@ -78,16 +75,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   tabelaHeaderCel: { fontWeight: 700, fontSize: 8, color: CORES.mutedTexto },
-  tabelaLinha: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    borderBottomColor: CORES.borda,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    alignItems: "center",
-  },
-  colCampo: { width: "34%" },
-  colValor: { width: "11%" },
   legenda: {
     flexDirection: "row",
     gap: 14,
@@ -108,12 +95,12 @@ const styles = StyleSheet.create({
     fontSize: 7,
     color: CORES.mutedTexto,
   },
+  // No fluxo (empurrado para o pé da página): nunca fica por cima do conteúdo.
   carimbo: {
-    position: "absolute",
-    bottom: 50,
-    left: 32,
-    right: 32,
+    flexGrow: 1,
+    justifyContent: "flex-end",
     alignItems: "center",
+    paddingTop: 24,
   },
   carimboNome: {
     fontSize: 9,
@@ -125,21 +112,6 @@ const styles = StyleSheet.create({
     fontSize: 8,
     color: CORES.mutedTexto,
     textAlign: "center",
-  },
-  historicoDestaque: {
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: CORES.borda,
-  },
-  historicoDestaqueTitulo: {
-    fontSize: 9,
-    fontWeight: 700,
-    color: "#ffffff",
-    backgroundColor: CORES.primary,
-    padding: 8,
-  },
-  historicoDestaqueBody: {
-    padding: 8,
   },
 });
 
@@ -161,21 +133,26 @@ function formatarSinal(valor: number) {
 function InfoCard({ titulo, linhas }: { titulo: string; linhas: LinhaInfo[] }) {
   if (linhas.length === 0) return null;
   return (
-    <View style={styles.card} wrap={false}>
-      <Text style={styles.cardTitulo}>{titulo}</Text>
-      {linhas.map((linha, i) => (
-        <View
-          key={linha.label}
-          style={[
-            styles.linha,
-            i === linhas.length - 1 ? { borderBottomWidth: 0 } : {},
-          ]}
-        >
-          <Text style={styles.linhaLabel}>{linha.label}</Text>
-          <Text style={styles.linhaValor}>{linha.valor}</Text>
-        </View>
-      ))}
-    </View>
+    <CartaoPdf
+      titulo={titulo}
+      linhas={linhas.map((linha, i) => ({
+        chave: `${i}-${linha.label}`,
+        altura: estimarAlturaLinha([
+          { texto: linha.label, largura: 33 },
+          { texto: linha.valor, largura: 67 },
+        ]),
+        conteudo: (
+          <>
+            <Text style={styles.linhaLabel} hyphenationCallback={quebrarPalavras(33)}>
+              {linha.label}
+            </Text>
+            <Text style={styles.linhaValor} hyphenationCallback={quebrarPalavras(67)}>
+              {linha.valor}
+            </Text>
+          </>
+        ),
+      }))}
+    />
   );
 }
 
@@ -191,20 +168,18 @@ function SecaoTabela({
   const individual = modo === "individual";
   const temIdeal = secao.linhas.some((linha) => linha.valorIdeal !== null);
   // Individual: Campo + Valor (+ Ideal e Dist.); comparativo: + Retorno/Progr.
-  const colCampoStyle = individual
-    ? { width: temIdeal ? "46%" : "55%" }
-    : temIdeal
-      ? styles.colCampo
-      : { width: "40%" };
-  const colValorStyle = individual
-    ? { width: temIdeal ? "18%" : "45%" }
-    : temIdeal
-      ? styles.colValor
-      : { width: "20%" };
+  const larguraCampo = individual ? (temIdeal ? 46 : 55) : temIdeal ? 34 : 40;
+  const larguraValor = individual ? (temIdeal ? 18 : 45) : temIdeal ? 11 : 20;
+  const colCampoStyle = { width: `${larguraCampo}%`, paddingRight: 6 };
+  const colValorStyle = { width: `${larguraValor}%`, paddingRight: 4 };
+  const quebrarCampo = quebrarPalavras(larguraCampo);
+  const quebrarValor = quebrarPalavras(larguraValor);
 
   return (
-    <View style={styles.card} wrap={false}>
-      <Text style={styles.cardTitulo}>{secao.nome}</Text>
+    <CartaoPdf
+      titulo={secao.nome}
+      centralizar
+      cabecalho={
       <View style={styles.tabelaHeader}>
         <Text style={[styles.tabelaHeaderCel, colCampoStyle]}>Campo</Text>
         {temIdeal && (
@@ -226,7 +201,8 @@ function SecaoTabela({
           </>
         )}
       </View>
-      {secao.linhas.map((linha) => {
+      }
+      linhas={secao.linhas.map((linha) => {
         const cores = classificacaoCores(linha.classificacaoAvaliacao);
         const coresRetorno = classificacaoCores(linha.classificacaoRetorno);
         const progressoCor =
@@ -237,10 +213,25 @@ function SecaoTabela({
               : linha.progresso < 0
                 ? CORES.distanteTexto
                 : CORES.texto;
-        return (
-          <View key={linha.chave} style={styles.tabelaLinha}>
+        return {
+          chave: linha.chave,
+          altura:
+            estimarAlturaLinha([
+              { texto: linha.rotulo, largura: larguraCampo },
+              { texto: linha.valorIdeal, largura: larguraValor },
+              { texto: linha.avaliacaoValor, largura: larguraValor },
+              { texto: linha.retornoValor, largura: larguraValor },
+            ]) +
+            (linha.lado ? 13 : 0) +
+            (linha.contexto
+              ? 2 + estimarAlturaTexto({ texto: linha.contexto, largura: larguraCampo, fonte: 7 })
+              : 0),
+          conteudo: (
+            <>
             <View style={colCampoStyle}>
-              <Text style={{ fontWeight: 700 }}>{linha.rotulo}</Text>
+              <Text style={{ fontWeight: 700 }} hyphenationCallback={quebrarCampo}>
+                {linha.rotulo}
+              </Text>
               {linha.lado && (
                 <Text
                   style={{
@@ -261,15 +252,21 @@ function SecaoTabela({
               {linha.contexto && (
                 <Text
                   style={{ color: CORES.mutedTexto, fontSize: 7, marginTop: 2 }}
+                  hyphenationCallback={quebrarCampo}
                 >
                   {linha.contexto}
                 </Text>
               )}
             </View>
             {temIdeal && (
-              <Text style={colValorStyle}>{linha.valorIdeal ?? "—"}</Text>
+              <Text style={colValorStyle} hyphenationCallback={quebrarValor}>
+                {/* A Helvetica do PDF não tem o glifo "→" (saía "'"). */}
+                {linha.valorIdeal?.replace(/\s*→\s*/g, " a ") ?? "—"}
+              </Text>
             )}
-            <Text style={colValorStyle}>{linha.avaliacaoValor ?? "—"}</Text>
+            <Text style={colValorStyle} hyphenationCallback={quebrarValor}>
+                {linha.avaliacaoValor ?? "—"}
+              </Text>
             {temIdeal && (
               <View style={colValorStyle}>
                 <Text
@@ -290,7 +287,9 @@ function SecaoTabela({
               </View>
             )}
             {!individual && (
-              <Text style={colValorStyle}>{linha.retornoValor ?? "—"}</Text>
+              <Text style={colValorStyle} hyphenationCallback={quebrarValor}>
+                {linha.retornoValor ?? "—"}
+              </Text>
             )}
             {!individual && temIdeal && (
               <>
@@ -323,10 +322,11 @@ function SecaoTabela({
                 </Text>
               </>
             )}
-          </View>
-        );
+            </>
+          ),
+        };
       })}
-    </View>
+    />
   );
 }
 
@@ -424,6 +424,7 @@ function GraficoBarras({
               color: CORES.texto,
               textAlign: "right",
             }}
+            hyphenationCallback={quebrarPalavras(28, 7)}
           >
             {item.rotulo}
           </Text>
@@ -562,24 +563,13 @@ function GradeImagens({ imagens }: { imagens: ImagemRelatorio[] }) {
 function OutrosAnexos({ outros }: { outros: AnexosRelatorio["outros"] }) {
   if (outros.length === 0) return null;
   return (
-    <View style={styles.card} wrap={false}>
-      <Text style={styles.cardTitulo}>Outros anexos</Text>
-      {outros.map((anexo, i) => (
-        <View
-          key={i}
-          style={[
-            styles.linha,
-            i === outros.length - 1 ? { borderBottomWidth: 0 } : {},
-          ]}
-        >
-          <Text style={styles.linhaLabel}>{anexo.legenda}</Text>
-          <Text style={styles.linhaValor}>
-            {anexo.nomeOriginal}
-            {anexo.falhou ? " (não foi possível incluir a imagem)" : ""}
-          </Text>
-        </View>
-      ))}
-    </View>
+    <InfoCard
+      titulo="Outros anexos"
+      linhas={outros.map((anexo) => ({
+        label: anexo.legenda,
+        valor: `${anexo.nomeOriginal}${anexo.falhou ? " (não foi possível incluir a imagem)" : ""}`,
+      }))}
+    />
   );
 }
 
@@ -642,8 +632,7 @@ export function RelatorioPdfDocument({
     <Document>
       <Page
         size="A4"
-        // Com anexos o conteúdo vai até o fim da página: reserva o rodapé fixo.
-        style={temAnexos ? [styles.page, { paddingBottom: 48 }] : styles.page}
+        style={styles.page}
         wrap
       >
         {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image, not an HTML img */}
@@ -655,12 +644,20 @@ export function RelatorioPdfDocument({
         </View>
 
         {historicoClinico && (
-          <View style={styles.historicoDestaque} wrap={false}>
-            <Text style={styles.historicoDestaqueTitulo}>
-              Histórico clínico
-            </Text>
-            <Text style={styles.historicoDestaqueBody}>{historicoClinico}</Text>
-          </View>
+          <CartaoPdf
+            titulo="Histórico clínico"
+            linhas={[
+              {
+                chave: "historico",
+                altura: estimarAlturaLinha([{ texto: historicoClinico, largura: 100 }]),
+                conteudo: (
+                  <Text style={{ width: "100%" }} hyphenationCallback={quebrarPalavras(100)}>
+                    {historicoClinico}
+                  </Text>
+                ),
+              },
+            ]}
+          />
         )}
 
         <InfoCard titulo="Dados do paciente" linhas={dadosPaciente} />
@@ -684,7 +681,7 @@ export function RelatorioPdfDocument({
                   { backgroundColor: CORES.proximoTexto },
                 ]}
               />
-              <Text>Próximo do ideal (dist. ≤ 5)</Text>
+              <Text>Próximo do ideal (dist. até 5)</Text>
             </View>
             <View style={styles.legendaItem}>
               <View
@@ -713,7 +710,7 @@ export function RelatorioPdfDocument({
             ? graficosDaSecao(bloco.secao, ITENS_POR_GRAFICO_DEITADO)
             : [];
           return (
-            <View key={bloco.secaoId ?? "outras"} style={{ marginTop: 4 }}>
+            <Fragment key={bloco.secaoId ?? "outras"}>
               {bloco.secao ? (
                 <>
                   <SecaoTabela secao={bloco.secao} modo={modo} />
@@ -739,7 +736,7 @@ export function RelatorioPdfDocument({
                   <GradeImagens imagens={bloco.imagens.slice(2)} />
                 </>
               )}
-            </View>
+            </Fragment>
           );
         })}
 

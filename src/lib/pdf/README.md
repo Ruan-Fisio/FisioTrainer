@@ -25,12 +25,13 @@
 
 ## Invariants
 
+- `[cartao-pdf.tsx:CartaoPdf]` — Must be a direct child of `<Page>` (fragments are fine). Stays whole only when its estimated height (`quebra-pagina.ts`) safely fits a page; otherwise breaks between rows, and rows taller than `ALTURA_MAX_LINHA_INTEIRA` break inside the text.
 - `[fonts.ts:Font.register]` — Requires `public/fonts/GreatVibes-Regular.ttf` to exist relative to `process.cwd()`.
 - `[comparacao-rapida-documento.tsx:ComparacaoRapidaPdfDocument]`, `[comprovante-documento.tsx:ComprovantePdfDocument]`, `[contrato-documento.tsx:ContratoPdfDocument]`, `[evolucao-documento.tsx:EvolucaoPdfDocument]`, `[relatorio-documento.tsx:RelatorioPdfDocument]` — All five document components require `public/logo.png` relative to `process.cwd()` to exist and be readable as a PNG at render time (no fallback or error catch around `fs.readFileSync`).
 - `[comparacao-rapida-documento.tsx:SecaoTabelaRapida]` — Computes execution column widths as `(100 - 32) / execucoes.length`, requiring `execucoes` to be non-empty whenever sections are rendered.
 - `[comparacao-rapida-documento.tsx:valorTextoPdf]` — `TESTE_ESPECIAL` renders one `textoTesteEspecial` per test joined by `; `.
 - `[comparacao-rapida-documento.tsx:valorTextoPdf]` — Empty/undefined values, empty `GONIOMETRIA` parses (via `parseGoniometriaValor`), and empty multi-select `MULTIPLA_ESCOLHA` parses (via `parseSelecionadas`) render as `"—"`.
-- `[comparacao-rapida-documento.tsx:ComparacaoRapidaPdfDocument]` — Renders each chosen series' `GraficoLinha` right below its own section table (grouped by `seriesPorSecao`), with the table glued to the first chart (`wrap={false}`); there is no separate charts block at the end.
+- `[comparacao-rapida-documento.tsx:ComparacaoRapidaPdfDocument]` — Renders each chosen series' `GraficoLinha` right below its own section table (grouped by `seriesPorSecao`), with the last table row glued to the first chart (`CartaoPdf` `anexo`); there is no separate charts block at the end.
 - `[comparacao-rapida-documento.tsx:GraficoLinha]` — Returns `null` if all series points are `null`; guards flat series against division by zero via `amplitude = max - min || 1`; centers single-point series (`n === 1`); splits SVG polyline/area paths across `null` gaps; anchors extreme X labels (`start` for first, `end` for last, `middle` otherwise) to avoid SVG clipping.
 - `[comparacao-rapida-documento.tsx:PainelVariacao]` — Renders `"Sem dados suficientes"` when `resumirSerie(serie.pontos)` is falsy; maps `direcao === "queda"` to `"Redução no período"`, `"estavel"` to `"Sem variação"`, and remaining directions to `"Evolução no período"`.
 - `[comprovante-documento.tsx:ComprovantePdfDocument]` & `[comprovante-documento.tsx:InfoCard]` — Omits the `Parcelas` section when `parcelas.length === 0`; `InfoCard` returns `null` when `linhas.length === 0` and keys rows by `linha.label`.
@@ -39,7 +40,7 @@
 - `[contrato-documento.tsx:semHifenizar]` — Disables `@react-pdf/renderer`'s default English hyphenation callback by returning `[palavra]` for Portuguese text and audit values.
 - `[evolucao-documento.tsx:EvolucaoPdfDocument]` — Renders the `Ausculta Pulmonar` card only when `auscultaPulmonar` is truthy and falls back to `"—"` for empty vital signs or field values.
 - `[relatorio-documento.tsx:RelatorioPdfDocument]` — Renders `historicoClinico` only when truthy, empty-state text when `secoes.length === 0`, ideal-classification legend only when `temLinhaComIdeal` is true, and charts only when `graficos.length > 0` (keeping the charts heading grouped with `graficos[0]` via `wrap={false}`).
-- `[relatorio-documento.tsx:InfoCard]` — Returns `null` when `linhas.length === 0`, prevents page splits inside cards (`wrap={false}`), and keys rows by `linha.label`.
+- `[relatorio-documento.tsx:InfoCard]` — Returns `null` when `linhas.length === 0`, and renders through `CartaoPdf`.
 - `[relatorio-documento.tsx:SecaoTabela]` — Switches between a 7-column layout (`Campo`, `Ideal`, `Avaliação`, `Dist.`, `Retorno`, `Dist.`, `Progr.`) when `secao.linhas.some((linha) => linha.valorIdeal !== null)` and a 3-column layout (`Campo`, `Avaliação`, `Retorno`) otherwise; renders `"—"` for `null` values and keys rows by `linha.chave`.
 - `[relatorio-documento.tsx:formatarSinal]` — Rounds numeric deltas to 1 decimal place (`Math.round(valor * 10) / 10`) and prefixes positive rounded values with `"+"`.
 - `[relatorio-documento.tsx:classificacaoCores]` — Maps `Classificacao` (`"proximo"`, `"moderado"`, `"distante"` from `@/lib/relatorio-comparativo`) to badge color pairs and defaults to transparent background with muted text for `null`.
